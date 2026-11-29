@@ -592,6 +592,7 @@ const SPOT_TYPES = {
   leisure:  { icon: '🎡', label: 'レジャー' },
   themepark:{ icon: '🎢', label: 'テーマパーク' },
   shopping: { icon: '🛍️', label: '買い物・市場' },
+  station:  { icon: '🚉', label: '駅' },   // 駅兼観光地（spots.json の station に駅の id）
 };
 const SPOT_TYPE_OTHER = { icon: '📍', label: '観光地' };
 const spotType = s => (s && SPOT_TYPES[s.type]) || SPOT_TYPE_OTHER;
@@ -797,6 +798,7 @@ function loadSpots() {
       MICHI = (d.michi || []).filter(m => m && m.id && isFinite(m.lat) && isFinite(m.lng));
       MICHI.forEach(m => { michiIndex[m.id] = m; if (m.desc) SPOT_DESC[m.id] = m.desc; if (!m.spot) addMichiMarker(m); });
       migrateDualMichi();
+      linkStationSpots();
       if (MICHI.length) map.attributionControl.addAttribution('道の駅：<a href="https://nlftp.mlit.go.jp/ksj/" target="_blank">国土数値情報（道の駅データ）</a>を加工・© OpenStreetMap contributors');
       listDirty = true;
       render();
@@ -824,6 +826,7 @@ function loadStations() {
       (d.stations || []).forEach(s => { stationIndex[s.id] = s; });
       STATIONS = d.stations || [];
       STATION_AREA = d.area || '';
+      linkStationSpots();
       map.attributionControl.addAttribution('駅：<a href="https://nlftp.mlit.go.jp/ksj/" target="_blank">国土数値情報（鉄道データ）</a>を加工');
       listDirty = true;
       refreshStationLayer();
@@ -831,6 +834,18 @@ function loadStations() {
     })
     .catch(e => { stationsFailedAt = Date.now(); console.warn('駅データを読み込めませんでした', e); })
     .finally(() => { stationsLoading = null; });
+}
+// ===== 駅兼観光地（2026-11-29 追加。例：土合駅） =====
+// spots.json の観光地に "station": "<駅id>" を持たせると、その駅は観光地としてチェックインする（+50 XP・メダルあり。駅の案内カードは出さない）。
+// 駅のコンプリート・路線の達成率には、観光地の記録で数える。観光地にする前に駅としてチェックインしていた記録も、駅の訪問として残す
+function linkStationSpots() {
+  if (!STATIONS) return;
+  SPOTS.forEach(s => { if (s.station && stationIndex[s.station]) stationIndex[s.station].spot = s.id; });
+}
+// 駅の記録（駅兼観光地は観光地の記録。観光地として未訪問なら、駅として訪問した記録）
+function stRec(id) {
+  const st = stationIndex[id], sp = st && st.spot ? state.spots[st.spot] : null;
+  return sp || state.stations[id];
 }
 const stationColor = st => (lineIndex[st.lines[0]] || {}).color || '#555';
 const lineChips = st => st.lines.map(id => lineIndex[id])
@@ -851,13 +866,14 @@ function refreshStationLayer() {
   const b = map.getBounds().pad(0.3);
   STATIONS.forEach(st => {
     if (!b.contains([st.lat, st.lng])) return;
-    const v = state.stations[st.id], color = stationColor(st);
+    if (st.spot) return; // 駅兼観光地は観光地のアイコンだけ出す（同じ位置に重なってタップしにくいため。2026-11-29）
+    const v = stRec(st.id), color = stationColor(st);
     const alpha = v && v.last === today() ? 0.45 : 1; // 今日訪問した駅は半透明（日付が変わると元に戻る）
     // 未訪問：路線の色で塗りつぶし ／ 訪問済み：白抜き（路線の色の太い縁）
     const m = L.circleMarker([st.lat, st.lng], v
       ? { renderer: stationRenderer, radius: 6, color, weight: 3, fillColor: '#fff', opacity: alpha, fillOpacity: alpha, bubblingMouseEvents: false }
       : { renderer: stationRenderer, radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, bubblingMouseEvents: false });
-    m.bindPopup(`<div class="st-pop"><b>🚉 ${esc(st.name)}駅</b><div>${lineChips(st)}</div>` +
+    m.bindPopup(`<div class="st-pop"><b>🚉 ${esc(st.name)}駅</b>${st.spot ? '<div>📍 駅兼観光地（観光地としてチェックイン）</div>' : ''}<div>${lineChips(st)}</div>` +
       `<span>${v ? `✅ 訪問済み ${v.count}回` : '未訪問'}</span></div>`, { closeButton: false, offset: [0, -4] });
     m.on('click', () => { if (demo) setPosition(st.lat, st.lng, 0, true); }); // テストモードではタップした駅にいることにする
     m.addTo(stationLayer);
@@ -1239,6 +1255,7 @@ function nearestStation() {
   const here = L.latLng(current.lat, current.lng);
   let best = null;
   STATIONS.forEach(st => {
+    if (st.spot) return; // 駅兼観光地は観光地としてチェックインする
     let d = here.distanceTo([st.lat, st.lng]);
     (st.p || []).forEach(pt => { d = Math.min(d, here.distanceTo(pt)); });
     if (!best || d < best.dist) best = { st, dist: d };
@@ -1381,7 +1398,7 @@ function prefStats(p) {
   return {
     muni: [muniVisited, mb && mb[p] ? mb[p].length : null],
     spot: [spots.filter(s => state.spots[s.id]).length, spots.length],
-    st: [sts ? sts.filter(s => state.stations[s.id]).length : 0, sts ? sts.length : null],
+    st: [sts ? sts.filter(s => stRec(s.id)).length : 0, sts ? sts.length : null],
     michi: (ms => [ms.filter(m => michiRec(m)).length, ms.length])(MICHI.filter(m => m.pref === p)),
   };
 }
@@ -1420,8 +1437,9 @@ const spotItem = (s, v) => item({
 const bestBadge = v => { const b = bestMedal(v); return b === null ? '' : ' ' + medalBadge(b); };
 // 駅の行（タップで地図をその駅へ）
 const stationItem = (st, sub) => {
-  const v = state.stations[st.id];
-  return item({ mark: v ? '✅' : '・', todo: !v, attrs: `data-station="${esc(st.id)}"`, name: `${esc(st.name)}駅`, sub, right: visitRight(v) });
+  const v = stRec(st.id);
+  return item({ mark: v ? '✅' : '・', todo: !v, attrs: `data-station="${esc(st.id)}"`,
+    name: `${esc(st.name)}駅${st.spot ? ' <small style="color:#7b4fc9">📍駅兼観光地</small>' : ''}`, sub, right: visitRight(v) });
 };
 const WEEK = '日月火水木金土';
 const fmtDay = d => { const [y, m, dd] = d.split('-').map(Number); return `${y}年${m}月${dd}日（${WEEK[new Date(y, m - 1, dd).getDay()]}）`; };
@@ -1471,8 +1489,8 @@ const VIEWS = {
     const muniN = Object.keys(state.visited).length;
     const muniT = mb ? Object.values(mb).reduce((a, l) => a + l.length, 0) : 0;
     const spN = SPOTS.filter(s => state.spots[s.id]).length;
-    const stN = STATIONS ? STATIONS.filter(s => state.stations[s.id]).length : 0;
-    const lineDone = LINES.filter(l => l.st.every(id => state.stations[id])).length;
+    const stN = STATIONS ? STATIONS.filter(s => stRec(s.id)).length : 0;
+    const lineDone = LINES.filter(l => l.st.every(id => stRec(id))).length;
     const prefN = PREF_ORDER.filter(prefVisited).length;
     return { title: '🏆 コンプリート一覧', html:
       statRow('prefs', '', '🗾 都道府県', [
@@ -1538,7 +1556,7 @@ const VIEWS = {
     if (!STATIONS) return { title: `${p}の鉄道駅`, html: '<div class="empty">駅データを読み込み中…</div>' };
     const order = id => LINES.findIndex(l => l.id === id);
     const list = STATIONS.filter(s => s.pref === p).sort((a, b) => order(a.lines[0]) - order(b.lines[0]) || (a.id < b.id ? -1 : 1));
-    const n = list.filter(s => state.stations[s.id]).length;
+    const n = list.filter(s => stRec(s.id)).length;
     return { title: `${p}の鉄道駅`, html: `<div class="sec-h">${cNum(n, list.length, '駅')}　タップで地図に表示</div>` +
       items(list.map(st => stationItem(st, lineChips(st)))) };
   },
@@ -1551,8 +1569,8 @@ const VIEWS = {
         if (!ls.length) return '';
         const sts = [...new Set(ls.flatMap(l => l.st))];
         return statRow('lineGroup', k.key, esc(k.label), [
-          { icon: '🏁', n: ls.filter(l => l.st.every(id => state.stations[id])).length, total: ls.length, unit: '路線', color: STAT_COLOR.station },
-          { icon: '🚉', n: sts.filter(id => state.stations[id]).length, total: sts.length, unit: '駅', color: STAT_COLOR.station },
+          { icon: '🏁', n: ls.filter(l => l.st.every(id => stRec(id))).length, total: ls.length, unit: '路線', color: STAT_COLOR.station },
+          { icon: '🚉', n: sts.filter(id => stRec(id)).length, total: sts.length, unit: '駅', color: STAT_COLOR.station },
         ], k.note); }).join('') +
       '<div class="list-note">🏁＝全駅制覇した路線。乗換駅はそれぞれの分類に数えます</div>' };
   },
@@ -1563,12 +1581,12 @@ const VIEWS = {
     const ls = LINES.filter(l => lineKind(l) === k.key);
     return { title: k.label, html: (k.note ? `<div class="list-note">${esc(k.note)}</div>` : '') +
       ls.map(l => statRow('line', l.id, `${lineChip(l)}${esc(l.label)}`,
-        [{ icon: '🚉', n: l.st.filter(id => state.stations[id]).length, total: l.st.length, unit: '駅', color: l.color }])).join('') };
+        [{ icon: '🚉', n: l.st.filter(id => stRec(id)).length, total: l.st.length, unit: '駅', color: l.color }])).join('') };
   },
   line(id) {
     const l = lineIndex[id];
     if (!l) return { title: '路線', html: '<div class="empty">路線が見つかりません</div>' };
-    const n = l.st.filter(s => state.stations[s]).length;
+    const n = l.st.filter(s => stRec(s)).length;
     return { title: l.label, html: `<div class="sec-h">${cNum(n, l.st.length, '駅')}　タップで地図に表示</div>` +
       items(l.st.map(sid => stationIndex[sid]).filter(Boolean).map(st => stationItem(st, esc(st.city || '')))) };
   },
@@ -2011,7 +2029,8 @@ function render() {
 
   // 駅の点（訪問済みは白抜き）は、駅の記録が変わったときだけ描き直す
   // （今日訪問した駅の半透明も含めるので、日付と「今日訪問したか」も比べる）
-  const sig = demo + ':' + today() + ':' + Object.entries(state.stations).map(([id, v]) => id + (v.last === today() ? '*' : '')).join(',');
+  const sig = demo + ':' + today() + ':' + Object.entries(state.stations).map(([id, v]) => id + (v.last === today() ? '*' : '')).join(',') + '|' +
+    SPOTS.filter(s => s.station && state.spots[s.id]).map(s => s.id + (state.spots[s.id].last === today() ? '*' : '')).join(','); // 駅兼観光地
   if (sig !== stationSig) { stationSig = sig; refreshStationLayer(); }
 }
 
