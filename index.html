@@ -1631,7 +1631,8 @@ function closeMuniMap() { if (mmMap) { mmMap.remove(); mmMap = null; mmLayers = 
 let SETS = [];                       // spots.json の sets：{ id, name, desc, xp, spots:[観光地id] }
 const WM_XP = 100;                   // ウィークリーミッション1つ
 const WM_MIN_SPOTS = 15;             // 今週の種類に選ぶのは、観光地がこれ以上ある種類だけ
-const PREF_TIERS = [{ p: 10, mul: 1 }, { p: 30, mul: 2 }, { p: 50, mul: 4 }, { p: 100, mul: 20 }]; // XP＝県の総数 × mul
+// XP＝県の総数 × mul（四捨五入）。2026-11-30 に ×1・2・4・20 から1.5倍に変更
+const PREF_TIERS = [{ p: 10, mul: 1.5 }, { p: 30, mul: 3 }, { p: 50, mul: 6 }, { p: 100, mul: 30 }];
 const TYPE_TIERS = [{ n: 10, xp: 200 }, { n: 25, xp: 500 }, { n: 50, xp: 1000 }, { n: 100, xp: 2000 }];
 const countXp = m => 100 + 50 * Math.floor(m / 50); // 観光地の総数 m か所のリワード（10か所ごと）
 const TYPE_GROUPS = [
@@ -1680,7 +1681,7 @@ function rewardItems(cat) {
     const N = parts.reduce((a, x) => a + x[0], 0), T = parts.reduce((a, x) => a + x[1], 0);
     if (!T) continue;
     for (const t of PREF_TIERS) add({ id: `p:${p}:${t.p}`, cat: 'pref', group: p, title: `${p} ${t.p}%達成`,
-      sub: `総合の達成率 ${Math.floor(N / T * 1000) / 10}%`, xp: T * t.mul, n: N, total: Math.ceil(T * t.p / 100) });
+      sub: `総合の達成率 ${Math.floor(N / T * 1000) / 10}%`, xp: Math.round(T * t.mul), n: N, total: Math.ceil(T * t.p / 100) });
   }
   if (!cat || cat === 'count') {
     const ids = Object.keys(state.spots), n = ids.length;
@@ -1794,7 +1795,7 @@ const VIEWS = {
       head = `今週（${bp.text}・${bp.left}）のミッション。チェックインした観光地を数えます。週が終わると、受け取っていないリワードは受け取れなくなります。`;
       body = rewardRows(items);
     } else if (c.id === 'pref') {
-      head = '観光地・駅のデータがある県が対象です（データを増やした県は自動で対象になります）。達成率は、市町村・観光地・駅・道の駅を合わせた割合。XP は県の総数 × 倍率（10%：×1、30%：×2、50%：×4、100%：×20）で、受け取ったときの総数で決まります。';
+      head = '観光地・駅のデータがある県が対象です（データを増やした県は自動で対象になります）。達成率は、市町村・観光地・駅・道の駅を合わせた割合。XP は県の総数 × 倍率（10%：×1.5、30%：×3、50%：×6、100%：×30）で、受け取ったときの総数で決まります。';
       body = STATIONS ? (items.length ? rewardRows(items) : '<div class="empty">まだありません</div>') : '<div class="empty">駅データを読み込み中…</div>';
     } else if (c.id === 'count') {
       head = '一度訪問した観光地は1回だけ数えます（これまでの訪問も含む）。総数は10か所ごと、種類ごとは 10・25・50・100か所でリワード。';
