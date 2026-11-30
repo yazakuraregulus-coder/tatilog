@@ -504,6 +504,7 @@ const XP_STATION_NEW = 20;      // 初めての駅
 const XP_STATION_REVISIT = 2;   // 駅の再訪（1日1回）
 const STATION_RADIUS_M = 150;   // 駅（ホーム）からこの距離以内ならチェックインできる
 const STATION_MIN_ZOOM = 12;    // ここまで拡大したときだけ地図に駅を表示する
+const STATION_HIT_R = 12;       // 駅の丸のタップを受ける範囲の半径（px。見える丸は半径6＋縁）
 const STATIONS_URL = 'stations.json';            // 駅データ（必要になったときに読み込む）
 const SHOW_STATIONS_KEY = 'tabilog-show-stations'; // 駅の表示ON/OFF（この端末だけの設定）
 const MAX_SPEED_KMH = 10;       // 観光地・駅は、これより速く動いているとチェックインできない（電車での通過を防ぐ）
@@ -921,9 +922,11 @@ function refreshStationLayer() {
     const v = stRec(st.id), color = stationColor(st);
     const alpha = v && v.last === today() ? 0.45 : 1; // 今日訪問した駅は半透明（日付が変わると元に戻る）
     // 未訪問：路線の色で塗りつぶし ／ 訪問済み：白抜き（路線の色の太い縁）
-    const m = L.circleMarker([st.lat, st.lng], v
-      ? { renderer: stationRenderer, radius: 6, color, weight: 3, fillColor: '#fff', opacity: alpha, fillOpacity: alpha, bubblingMouseEvents: false }
-      : { renderer: stationRenderer, radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, bubblingMouseEvents: false });
+    // 見える丸はタップを受けず、その上に重ねた透明な大きめの丸（半径 STATION_HIT_R）でタップを受ける（2026-11-30。小さくてタップが外れやすかったため）
+    L.circleMarker([st.lat, st.lng], v
+      ? { renderer: stationRenderer, radius: 6, color, weight: 3, fillColor: '#fff', opacity: alpha, fillOpacity: alpha, interactive: false }
+      : { renderer: stationRenderer, radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, interactive: false }).addTo(stationLayer);
+    const m = L.circleMarker([st.lat, st.lng], { renderer: stationRenderer, radius: STATION_HIT_R, stroke: false, fillColor: '#000', fillOpacity: 0, bubblingMouseEvents: false });
     m.bindPopup(`<div class="st-pop"><b>🚉 ${esc(stLabel(st.name))}</b>${st.spot ? '<div>📍 駅兼観光地（観光地としてチェックイン）</div>' : ''}<div>${lineChips(st)}</div>` +
       `<span>${v ? `✅ 訪問済み ${v.count}回` : '未訪問'}</span></div>`, { closeButton: false, offset: [0, -4] });
     m.on('click', () => { if (demo) setPosition(st.lat, st.lng, 0, true); }); // テストモードではタップした駅にいることにする
@@ -1066,13 +1069,14 @@ function setPosition(lat, lng, acc, force, gpsSpeed) {
   current = { lat, lng, acc, muni: prevMuni, t: Date.now(), speed: demo ? 0 : estimateSpeed(lat, lng, gpsSpeed) };
   // 速さが分からないときは、少し待って位置が変わらなければ「止まっている」として描き直す
   clearTimeout(stillTimer);
-  if (current.speed === null) stillTimer = setTimeout(render, STILL_AFTER_MS + 500);
+  if (current.speed === null) stillTimer = setTimeout(() => { autoMuniCheckin(); render(); }, STILL_AFTER_MS + 500);
   loadStations(); // 近くの駅を調べるため、駅データを読み込んでおく
   $('sub').textContent = acc ? `GPS精度 約${Math.round(acc)}m` : 'テスト地点';
   if (force || !lastLookup || ll.distanceTo(lastLookup) > LOOKUP_MOVE_M) {
     lastLookup = ll;
     lookup(lat, lng);
   }
+  autoMuniCheckin(); // GPS精度が良くなって、チェックインできるようになったときのため
   render(); // GPS精度が変わるとチェックインの可否も変わるので毎回更新
 }
 
@@ -1099,6 +1103,7 @@ async function lookup(lat, lng) {
       lookup(current.lat, current.lng);
     }, wait);
   }
+  autoMuniCheckin();
   render();
 }
 
@@ -1148,10 +1153,17 @@ function checkinBlock() {
   if (m.source !== 'gsi') return '予備の判定中のためチェックイン不可';
   if (!demo && current.acc > MAX_ACC_M) return `GPS精度が低いです（${MAX_ACC_M}m以内で可能）`;
   if (v && v.last === today()) return '今日はチェックイン済み';
-  return null;
+  return movingBlock(); // 電車・車で通過しただけの市町村に入らないよう、速度の制限もかける（2026-11-30）
 }
 
-$('checkin').addEventListener('click', () => {
+// 市町村は、その市町村にいると判定され、チェックインできる状態になったら自動でチェックインする（2026-11-30）。
+// 判定の途中（lookupPending）は、前の市町村の結果が残っているので待つ。ボタンは自動で入らなかったときの予備
+function autoMuniCheckin() {
+  if (lookupPending || checkinBlock()) return;
+  muniCheckin(true);
+}
+$('checkin').addEventListener('click', () => muniCheckin(false));
+function muniCheckin(auto) {
   if (checkinBlock()) return;
   const m = current.muni, k = keyOf(m), v = state.visited[k];
   let gain, title;
@@ -1168,10 +1180,11 @@ $('checkin').addEventListener('click', () => {
   save();
   const after = levelOf(state.xp);
   toast(`${title}<br>${esc(m.city)}<div class="big">+${gain} XP</div>` +
+        (auto ? '<div style="font-size:12px;opacity:.8">🏙️ 市町村に自動チェックイン</div>' : '') +
         (after > before ? `<div>⬆ レベルアップ！ Lv${after}</div>` : '') +
         (demo ? '<div style="font-size:12px;opacity:.8">テストモードのため保存されません</div>' : ''));
   render();
-});
+}
 
 // ===== 観光地チェックイン =====
 // 現在地からいちばん近い観光地と距離（m）
