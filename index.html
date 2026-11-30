@@ -176,6 +176,22 @@
   .stat-row.zero .s-pct { color:var(--muted); }
   .stat-row.all-done { box-shadow:0 0 0 2px #d4a017 inset, 0 1px 3px rgba(0,0,0,.06); }  /* 全部達成 */
   .stat-row.all-done .s-pct { color:#c99a00; }
+  .stat-row .s-ict { display:inline-block; min-width:18px; font-size:11px; font-weight:800; color:#fff; background:var(--main);
+    border-radius:4px; padding:1px 3px; line-height:1.3; }                    /* 市・町・村・区の文字のアイコン */
+  /* 市町村マップ（白地図） */
+  .page-body.mm-body { display:flex; flex-direction:column; overflow:hidden; }
+  .mm-head { flex:none; display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:14px; }
+  .mm-head #mmSum { flex:1; min-width:0; }
+  .mm-head #mmSum b { font-size:20px; color:var(--main); }
+  .mm-head button { flex:none; padding:6px 10px; font-size:13px; border-radius:16px; background:#fff; color:var(--main);
+    border:1px solid var(--main); }
+  .mm-map { flex:1; min-height:240px; border-radius:12px; overflow:hidden; background:#d6e6f2; position:relative; }
+  .mm-msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
+    color:var(--muted); font-size:14px; }
+  .mm-foot { flex:none; display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; margin-top:6px; font-size:12px; color:var(--muted); }
+  .mm-lg { display:inline-block; width:14px; height:14px; border:1px solid #8a9a94; background:#fff; vertical-align:-2px; }
+  .mm-lg.v { background:#9ccc65; }
+  .mm-foot .src { margin-left:auto; font-size:11px; }
   .item { display:flex; align-items:center; gap:8px; background:#fff; padding:10px 12px; border-bottom:1px solid #eef1ef; font-size:14px; }
   .item:first-of-type { border-radius:10px 10px 0 0; }
   .item:last-child { border-radius:0 0 10px 10px; border-bottom:none; }
@@ -1481,6 +1497,100 @@ function michiItem(m) {
     sub: esc((m.city || '') + (m.spot ? '・観光地兼道の駅' : '')), right: visitRight(v) });
 }
 
+// ===== 市町村（全国の市・町・村・区の数と、白地図） =====
+// 種類は名前の最後の文字で分ける（市＝政令市も含む、区＝東京23区）
+const muniKind = city => { const c = String(city).slice(-1); return '市町村区'.includes(c) ? c : '他'; };
+function muniStats() {
+  const mb = muniByPref();
+  if (!mb) return null;
+  const all = {}, vis = {};
+  let T = 0, N = 0;
+  for (const [p, list] of Object.entries(mb)) for (const c of list) {
+    const k = muniKind(c);
+    all[k] = (all[k] || 0) + 1; T++;
+    if (state.visited[p + '/' + c]) { vis[k] = (vis[k] || 0) + 1; N++; }
+  }
+  return { all, vis, T, N };
+}
+function muniStatRow() {
+  const s = muniStats() || { all: {}, vis: {}, T: 0, N: 0 };
+  const kind = k => ({ icon: `<b class="s-ict">${k}</b>`, n: s.vis[k] || 0, total: s.all[k] || 0, color: STAT_COLOR.muni });
+  return statRow('muniMap', '', '🏙️ 市町村', [
+    { icon: '🏙️', n: s.N, total: s.T, color: STAT_COLOR.muni }, kind('市'), kind('町'), kind('村'), kind('区'),
+  ], s.T ? 'タップで白地図　区＝東京23区' : '市町村のデータを読み込み中…');
+}
+
+// 白地図のデータ muni_map.json（TopoJSON。国土数値情報の行政区域を簡素化したもの）。ページを開いたときだけ読み込む
+let MUNI_GEO = null, muniGeoLoading = null;
+function loadMuniGeo() {
+  if (MUNI_GEO) return Promise.resolve(MUNI_GEO);
+  if (!muniGeoLoading) muniGeoLoading = fetch('muni_map.json')
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(t => (MUNI_GEO = decodeMuniTopo(t)))
+    .catch(e => { muniGeoLoading = null; throw e; });
+  return muniGeoLoading;
+}
+// TopoJSON を Leaflet の [緯度, 経度] の多角形にする。県境（2つの県の市町村が共有する線）も取り出す
+function decodeMuniTopo(t) {
+  const [sx, sy] = t.transform.scale, [tx, ty] = t.transform.translate;
+  const arcs = t.arcs.map(a => { let x = 0, y = 0; return a.map(p => { x += p[0]; y += p[1]; return [y * sy + ty, x * sx + tx]; }); });
+  const ring = idx => {
+    const out = [];
+    idx.forEach((i, n) => { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; for (let j = n ? 1 : 0; j < a.length; j++) out.push(a[j]); });
+    return out;
+  };
+  const use = arcs.map(() => []);
+  const feats = t.objects.muni.geometries.map((g, gi) => {
+    const polys = g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : [];
+    polys.forEach(pl => pl.forEach(r => r.forEach(i => use[i < 0 ? ~i : i].push(gi))));
+    const k = g.properties.k;
+    return { k, pref: k.split('/')[0], rings: polys.map(pl => pl.map(ring)) };
+  });
+  const prefLines = [];
+  use.forEach((u, i) => { if (u.length >= 2 && feats[u[0]].pref !== feats[u[1]].pref) prefLines.push(arcs[i]); });
+  return { feats, prefLines };
+}
+let mmMap = null, mmLayers = {};
+const mmStyle = v => ({ fillColor: v ? '#9ccc65' : '#ffffff', fillOpacity: 1, color: '#8a9a94', weight: 0.5 });
+const mmSumHtml = () => { const s = muniStats(); return s ? `訪問 <b>${s.N}</b> / ${s.T} 市町村` : '読み込み中…'; };
+function mmPopup(k) {
+  const [p, c] = k.split('/'), v = state.visited[k];
+  return `<b>${esc(c)}</b>　<small>${esc(p)}</small><br>` +
+    (v ? `✅ 訪問済み（${v.count}回）<br><small>初訪問 ${esc(v.first)}</small>` : '<span style="color:#888">未訪問</span>');
+}
+function initMuniMap() {
+  const el = $('mmMap');
+  if (!el) return;
+  loadMuniGeo().then(geo => {
+    if (!el.isConnected || mmMap) return;
+    el.innerHTML = '';
+    mmMap = L.map(el, { attributionControl: false, minZoom: 4, maxZoom: 13, zoomSnap: 0.25 });
+    const r = L.canvas({ padding: 0.5, tolerance: 2 });
+    mmLayers = {};
+    geo.feats.forEach(f => {
+      const lay = L.polygon(f.rings, { renderer: r, ...mmStyle(state.visited[f.k]) });
+      lay.on('click', e => L.popup().setLatLng(e.latlng).setContent(mmPopup(f.k)).openOn(mmMap));
+      mmLayers[f.k] = lay.addTo(mmMap);
+    });
+    L.polyline(geo.prefLines, { renderer: r, color: '#55635e', weight: 1.3, interactive: false }).addTo(mmMap);
+    mmFit(Object.keys(state.visited).length ? 'visited' : 'all');
+    setTimeout(() => { if (mmMap) mmMap.invalidateSize(); }, 100);
+  }).catch(() => {
+    if (el.isConnected) el.innerHTML = '<div class="mm-msg">地図を読み込めませんでした。<br>電波の良い所でもう一度開いてください。</div>';
+  });
+}
+// 表示範囲：all＝全国（沖縄本島まで）、visited＝訪問した市町村が入る範囲
+function mmFit(mode) {
+  if (!mmMap) return;
+  let b = null;
+  if (mode === 'visited') for (const k of Object.keys(state.visited)) if (mmLayers[k]) b = b ? b.extend(mmLayers[k].getBounds()) : L.latLngBounds(mmLayers[k].getBounds().getSouthWest(), mmLayers[k].getBounds().getNorthEast());
+  if (b) mmMap.fitBounds(b, { padding: [20, 20], maxZoom: 10 });
+  else mmMap.fitBounds([[26.0, 127.5], [45.6, 146.0]]);
+}
+// 記録が変わったら塗り直す
+function paintMuniMap() { for (const [k, lay] of Object.entries(mmLayers)) lay.setStyle(mmStyle(state.visited[k])); }
+function closeMuniMap() { if (mmMap) { mmMap.remove(); mmMap = null; mmLayers = {}; } }
+
 // ===== 各ページ（name → arg を受け取って { title, html } を返す） =====
 const VIEWS = {
   // コンプリート一覧：都道府県／鉄道路線
@@ -1499,10 +1609,20 @@ const VIEWS = {
         { icon: '🚉', n: stN, total: STATIONS ? STATIONS.length : 0, color: STAT_COLOR.station },
         { icon: '🚗', n: MICHI.filter(m => michiRec(m)).length, total: MICHI.length, color: STAT_COLOR.michi },
       ], `訪問した都道府県 ${prefN} / 47`) +
+      muniStatRow() +
       statRow('lines', '', '🚉 鉄道路線', [
         { icon: '🏁', n: lineDone, total: STATIONS ? LINES.length : 0, unit: '路線', color: STAT_COLOR.station },
         { icon: '🚉', n: stN, total: STATIONS ? STATIONS.length : 0, unit: '駅', color: STAT_COLOR.station },
       ], STATIONS ? '🏁＝全駅制覇した路線' : '駅データを読み込み中…') };
+  },
+  // 市町村の白地図（訪問済みは黄緑、未訪問は白）
+  muniMap() {
+    return { title: '🏙️ 市町村マップ', html:
+      `<div class="mm-head"><div id="mmSum">${mmSumHtml()}</div>` +
+      `<button data-mm="all">全国</button><button data-mm="visited">行った所</button></div>` +
+      `<div id="mmMap" class="mm-map"><div class="mm-msg">地図を読み込み中…</div></div>` +
+      `<div class="mm-foot"><span class="mm-lg v"></span>訪問済み <span class="mm-lg"></span>未訪問` +
+      `<span class="src">出典：国土数値情報（行政区域データ）</span></div>` };
   },
   // 都道府県の一覧（北海道〜沖縄）。filter = 'all'（すべて）／'visited'（行ったことのある県だけ）
   prefs(filter) {
@@ -1777,13 +1897,22 @@ function renderPage(keepScroll) {
     if (keepScroll) body.scrollTop = sc;
     return;
   }
+  // 市町村マップは、記録が変わっても地図を作り直さず塗り直すだけ（拡大した位置を保つ）
+  if (top.name === 'muniMap' && mmMap && body.contains(mmMap.getContainer()) && !body.hidden) {
+    $('mmSum').innerHTML = mmSumHtml();
+    paintMuniMap();
+    return;
+  }
+  closeMuniMap();
   const v = VIEWS[top.name](top.arg);
   $('pageTitle').textContent = v.title;
   const manage = top.name === 'manage';
   $('manageBox').hidden = !manage;
   body.hidden = manage;
+  body.classList.toggle('mm-body', top.name === 'muniMap');
   if (!manage) body.innerHTML = v.html;
   if (keepScroll) body.scrollTop = sc;
+  if (top.name === 'muniMap') initMuniMap();
 }
 function openPage(name) {
   closeDrawer();
@@ -1808,13 +1937,15 @@ window.addEventListener('popstate', e => {
   const depth = (e.state && e.state.tabilogPage) || 0;
   if (pageStack.length <= depth) return;
   pageStack.length = depth;
-  if (!depth) { $('page').hidden = true; return; }
+  if (!depth) { closeMuniMap(); $('page').hidden = true; return; }
   renderPage();
   $('pageBody').scrollTop = pageStack[depth - 1].scroll || 0;
 });
 $('pageBack').addEventListener('click', () => history.back());
 $('pageClose').addEventListener('click', () => { if (pageStack.length) history.go(-pageStack.length); });
 $('pageBody').addEventListener('click', e => {
+  const mm = e.target.closest('[data-mm]');
+  if (mm) { mmFit(mm.dataset.mm); return; }
   const el = e.target.closest('[data-nav],[data-spot],[data-station],[data-filter]');
   if (!el) return;
   if (el.dataset.nav) pushPage(el.dataset.nav, el.dataset.arg);
