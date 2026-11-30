@@ -131,7 +131,36 @@
   .spot-item { cursor:pointer; }
   /* ☰メニュー */
   .title { display:flex; align-items:center; gap:8px; }
-  .menu-btn { background:rgba(255,255,255,.18); color:#fff; font-size:18px; line-height:1; padding:6px 9px; border-radius:8px; }
+  .menu-btn { background:rgba(255,255,255,.18); color:#fff; font-size:18px; line-height:1; padding:6px 9px; border-radius:8px; position:relative; }
+  .menu-btn.has-reward::after { content:''; position:absolute; top:2px; right:2px; width:9px; height:9px; border-radius:50%;
+    background:#ff7043; box-shadow:0 0 0 2px var(--main); }                  /* 受け取れるリワードがある */
+  .rw-badge { display:inline-block; margin-left:8px; min-width:20px; padding:1px 6px; border-radius:10px; background:#ff7043;
+    color:#fff; font-size:12px; font-weight:800; text-align:center; vertical-align:2px; }
+  .rw-badge[hidden] { display:none; }
+  /* リワード一覧 */
+  .rw-all { width:100%; margin-bottom:8px; padding:12px; border-radius:12px; background:#ff7043; color:#fff; font-size:15px; font-weight:800; }
+  .rw-none { font-size:13px; color:var(--muted); text-align:center; padding:6px 0 12px; }
+  .rw-head { font-size:12px; color:var(--muted); margin:2px 2px 8px; line-height:1.5; }
+  .rw-h2 { font-size:13px; font-weight:800; color:var(--main); margin:14px 2px 6px; }
+  .rw-row { display:flex; align-items:center; gap:10px; background:#fff; border-radius:12px; padding:10px 12px; margin-bottom:6px;
+    box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .rw-row.ready { box-shadow:0 0 0 2px #ff7043 inset, 0 1px 3px rgba(0,0,0,.06); background:#fff6f2; }
+  .rw-row.claimed { opacity:.55; }
+  .rw-ic { flex:none; width:40px; text-align:center; font-size:18px; color:var(--muted); }
+  .rw-claim { flex:none; width:40px; height:40px; border-radius:50%; background:#ff7043; font-size:20px; padding:0;
+    animation:rwPulse 1.6s ease-in-out infinite; }
+  @keyframes rwPulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,112,67,.5); } 50% { box-shadow:0 0 0 7px rgba(255,112,67,0); } }
+  .rw-main { flex:1; min-width:0; }
+  .rw-title { font-size:14px; font-weight:700; }
+  .rw-sub { font-size:12px; color:var(--muted); margin-top:1px; }
+  .rw-prog { display:flex; align-items:center; gap:8px; margin-top:4px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .rw-bar { flex:1; max-width:140px; height:6px; background:#e5e9e7; border-radius:3px; overflow:hidden; }
+  .rw-bar i { display:block; height:100%; background:#ff7043; }
+  .rw-xp { flex:none; font-size:15px; font-weight:800; color:#e65100; white-space:nowrap; }
+  .rw-xp small { font-size:11px; }
+  .rw-members { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+  .rw-m { font-size:12px; padding:2px 7px; border-radius:10px; background:#eef1ef; color:#666; cursor:pointer; }
+  .rw-m.ok { background:#e3f1d4; color:#33691e; }
   .drawer { position:fixed; inset:0; z-index:1300; background:rgba(0,0,0,.4); }
   .drawer[hidden] { display:none; }
   .drawer-panel { position:absolute; left:0; top:0; bottom:0; width:min(78vw, 300px); background:#fff;
@@ -388,6 +417,7 @@
   <nav class="drawer-panel" aria-label="メニュー">
     <div class="drawer-head">🗾 たびログ</div>
     <button data-open="complete">🏆 コンプリート一覧</button>
+    <button data-open="rewards">🎖️ リワード一覧<span id="rwBadge" class="rw-badge" hidden></span></button>
     <button data-open="bonus">🎁 今週のボーナス</button>
     <button data-open="medals">🏅 獲得メダル</button>
     <button data-open="favs">⭐ お気に入り一覧</button>
@@ -623,6 +653,7 @@ function load() {
   s.stations = s.stations || {}; // 駅の記録（同上）
   s.michi = s.michi || {};       // 道の駅の記録（観光地を兼ねる道の駅は spots 側に記録する）
   s.favs = s.favs || {};         // お気に入りの観光地・道の駅 { id: 登録した日 }
+  s.rewards = s.rewards || {};   // 受け取ったリワード { リワードid: { d: 受け取った日, xp } }
   if (!Array.isArray(s.log)) s.log = legacyLog(s); // チェックインの履歴（無ければ今までの記録から作る）
   return s;
 }
@@ -813,6 +844,8 @@ function loadSpots() {
       // 道の駅（観光地を兼ねるものは観光地の印を使うので、道の駅の印は置かない）
       MICHI = (d.michi || []).filter(m => m && m.id && isFinite(m.lat) && isFinite(m.lng));
       MICHI.forEach(m => { michiIndex[m.id] = m; if (m.desc) SPOT_DESC[m.id] = m.desc; if (!m.spot) addMichiMarker(m); });
+      // セットボーナス（ミッション）
+      SETS = (d.sets || []).filter(x => x && x.id && x.name && Array.isArray(x.spots) && x.spots.length && x.xp > 0);
       migrateDualMichi();
       linkStationSpots();
       if (MICHI.length) map.attributionControl.addAttribution('道の駅：<a href="https://nlftp.mlit.go.jp/ksj/" target="_blank">国土数値情報（道の駅データ）</a>を加工・© OpenStreetMap contributors');
@@ -1591,6 +1624,127 @@ function mmFit(mode) {
 function paintMuniMap() { for (const [k, lay] of Object.entries(mmLayers)) lay.setStyle(mmStyle(state.visited[k])); }
 function closeMuniMap() { if (mmMap) { mmMap.remove(); mmMap = null; mmLayers = {}; } }
 
+// ===== リワード（2026-11-30 追加。達成したらリワード一覧の🎁をタップしてXPを受け取る） =====
+// 記録は state.rewards[リワードid] = { d: 受け取った日, xp: 受け取ったXP }。一度受け取ったものは、達成し直しても二度ともらえない
+// リワードid：w:週の月曜日:visit|type（ウィークリー）、p:県:10|30|50|100（都道府県達成率）、c:10,20…（観光地の総数）、
+//            t:種類のまとまり:10|25|50|100（種類ごと）、s:セットid（セットボーナス）
+let SETS = [];                       // spots.json の sets：{ id, name, desc, xp, spots:[観光地id] }
+const WM_XP = 100;                   // ウィークリーミッション1つ
+const WM_MIN_SPOTS = 15;             // 今週の種類に選ぶのは、観光地がこれ以上ある種類だけ
+const PREF_TIERS = [{ p: 10, mul: 1 }, { p: 30, mul: 2 }, { p: 50, mul: 4 }, { p: 100, mul: 20 }]; // XP＝県の総数 × mul
+const TYPE_TIERS = [{ n: 10, xp: 200 }, { n: 25, xp: 500 }, { n: 50, xp: 1000 }, { n: 100, xp: 2000 }];
+const countXp = m => 100 + 50 * Math.floor(m / 50); // 観光地の総数 m か所のリワード（10か所ごと）
+const TYPE_GROUPS = [
+  { id: 'jinja',  label: '⛩️ 神社・寺', types: ['shrine', 'temple'] },
+  { id: 'shiro',  label: '🏯 城・歴史', types: ['castle', 'history'] },
+  { id: 'shizen', label: '🌲 自然（山・湖・滝・海）', types: ['nature', 'mountain', 'lake', 'falls', 'sea'] },
+  { id: 'onsen',  label: '♨️ 温泉', types: ['onsen'] },
+  { id: 'hana',   label: '🌸 花・庭園・美術館', types: ['flower', 'art'] },
+  { id: 'asobi',  label: '🎡 レジャー・テーマパーク・動物・買い物', types: ['leisure', 'themepark', 'animal', 'shopping'] },
+  { id: 'machi',  label: '🏮 街並み・名所・タワー・駅', types: ['town', 'landmark', 'tower', 'station'] },
+];
+const REWARD_CATS = [
+  { id: 'weekly', label: '📅 ウィークリーミッション' },
+  { id: 'pref',   label: '🗾 都道府県達成率' },
+  { id: 'count',  label: '📍 観光地訪問数' },
+  { id: 'set',    label: '🎯 ミッション（セットボーナス）' },
+];
+// 今週の種類（2つ）。週と種類から点数を出して決めるので、友人全員が同じになる
+function weeklyTypes(week) {
+  const cnt = {};
+  SPOTS.forEach(s => { cnt[s.type] = (cnt[s.type] || 0) + 1; });
+  return Object.keys(SPOT_TYPES).filter(t => t !== 'station' && (cnt[t] || 0) >= WM_MIN_SPOTS)
+    .map(t => ({ t, h: hash32(week + '|mission|' + t) })).sort((a, b) => a.h - b.h || (a.t < b.t ? -1 : 1)).slice(0, 2).map(x => x.t);
+}
+// 都道府県達成率の対象：観光地・駅のデータがある県（駅があり、観光地が10か所以上）
+const rewardPrefs = () => STATIONS ? PREF_ORDER.filter(p => STATIONS.some(s => s.pref === p) && SPOTS.filter(s => s.pref === p).length >= BONUS_MIN_SPOTS) : [];
+// リワードの一覧（cat を指定するとその分類だけ）。{ id, cat, group?, title, sub?, xp, n, total, done, claimed, set? }
+function rewardItems(cat) {
+  const out = [];
+  const add = o => {
+    o.claimed = state.rewards[o.id] || null;
+    if (o.claimed) o.xp = o.claimed.xp;          // 受け取ったときのXPで表示する
+    o.done = o.n >= o.total;
+    out.push(o);
+  };
+  if (!cat || cat === 'weekly') {
+    const w = weekKey(), end = addDays(w, 7), types = weeklyTypes(w);
+    const logs = state.log.filter(e => e.type === 'spot' && e.at.slice(0, 10) >= w && e.at.slice(0, 10) < end);
+    add({ id: `w:${w}:visit`, cat: 'weekly', title: '観光地に3回チェックイン', sub: '行ったことのある観光地もOK', xp: WM_XP, n: logs.length, total: 3 });
+    if (types.length) add({ id: `w:${w}:type`, cat: 'weekly', xp: WM_XP, total: 1,
+      title: types.map(t => SPOT_TYPES[t].icon + ' ' + SPOT_TYPES[t].label).join(' か ') + ' に1回チェックイン', sub: '今週の種類',
+      n: logs.filter(e => spotIndex[e.id] && types.includes(spotIndex[e.id].type)).length });
+  }
+  if (!cat || cat === 'pref') for (const p of rewardPrefs()) {
+    const s = prefStats(p), parts = [s.muni, s.spot, s.st, s.michi].filter(x => x[1] > 0);
+    const N = parts.reduce((a, x) => a + x[0], 0), T = parts.reduce((a, x) => a + x[1], 0);
+    if (!T) continue;
+    for (const t of PREF_TIERS) add({ id: `p:${p}:${t.p}`, cat: 'pref', group: p, title: `${p} ${t.p}%達成`,
+      sub: `総合の達成率 ${Math.floor(N / T * 1000) / 10}%`, xp: T * t.mul, n: N, total: Math.ceil(T * t.p / 100) });
+  }
+  if (!cat || cat === 'count') {
+    const ids = Object.keys(state.spots), n = ids.length;
+    for (let m = 10; m <= Math.floor(n / 10) * 10 + 10; m += 10)
+      add({ id: `c:${m}`, cat: 'count', group: 'total', title: `観光地 ${m}か所`, xp: countXp(m), n, total: m });
+    const vis = {}, all = {};
+    ids.forEach(id => { const s = spotIndex[id]; if (s) vis[s.type] = (vis[s.type] || 0) + 1; });
+    SPOTS.forEach(s => { all[s.type] = (all[s.type] || 0) + 1; });
+    for (const g of TYPE_GROUPS) {
+      const gn = g.types.reduce((a, t) => a + (vis[t] || 0), 0), gt = g.types.reduce((a, t) => a + (all[t] || 0), 0);
+      for (const t of TYPE_TIERS) if (gt >= t.n)
+        add({ id: `t:${g.id}:${t.n}`, cat: 'count', group: g.id, title: `${g.label} ${t.n}か所`, sub: `登録 ${gt}か所`, xp: t.xp, n: gn, total: t.n });
+    }
+  }
+  if (!cat || cat === 'set') for (const st of SETS)
+    add({ id: `s:${st.id}`, cat: 'set', title: st.name, sub: st.desc, xp: st.xp, set: st,
+      n: st.spots.filter(id => state.spots[id]).length, total: st.spots.length });
+  return out;
+}
+const rewardReady = cat => rewardItems(cat).filter(o => o.done && !o.claimed);
+// 受け取る（ids のうち、達成していてまだ受け取っていないものだけ）
+function claimRewards(ids) {
+  const items = rewardItems().filter(o => ids.includes(o.id) && o.done && !o.claimed);
+  if (!items.length) return;
+  const before = levelOf(state.xp);
+  let gain = 0;
+  items.forEach(o => { state.rewards[o.id] = { d: today(), xp: o.xp }; gain += o.xp; });
+  state.xp += gain;
+  save();
+  const after = levelOf(state.xp);
+  toast(`🎁 リワード${items.length > 1 ? ` ${items.length}件` : ''}<br>${items.length === 1 ? esc(items[0].title) : ''}<div class="big">+${gain} XP</div>` +
+        (after > before ? `<div>⬆ レベルアップ！ Lv${after}</div>` : '') +
+        (demo ? '<div style="font-size:12px;opacity:.8">テストモードのため保存されません</div>' : ''), 3000);
+  render();
+}
+// メニューの数字と ☰ の点（受け取れるリワードの数）
+function updateRewardBadge() {
+  const n = rewardReady().length;
+  $('rwBadge').textContent = n;
+  $('rwBadge').hidden = !n;
+  $('menuBtn').classList.toggle('has-reward', n > 0);
+}
+// 1行。達成したものは🎁ボタン、受け取ったものは✅
+function rewardRow(o) {
+  const left = o.claimed ? '<span class="rw-ic">✅</span>'
+    : o.done ? `<button class="rw-claim" data-claim="${esc(o.id)}" aria-label="受け取る">🎁</button>` : '<span class="rw-ic">・</span>';
+  const prog = o.claimed ? `受け取り済み（${esc(o.claimed.d)}）`
+    : o.done ? 'タップで受け取る' : `${o.n} / ${o.total}`;
+  const members = o.set ? `<div class="rw-members">${o.set.spots.map(id => {
+    const s = spotIndex[id], v = state.spots[id];
+    return `<span class="rw-m${v ? ' ok' : ''}" data-spot="${esc(id)}">${v ? '✅' : '・'}${esc(s ? s.name : (v ? v.name : id))}</span>`;
+  }).join('')}</div>` : '';
+  return `<div class="rw-row ${o.claimed ? 'claimed' : o.done ? 'ready' : 'todo'}">${left}<div class="rw-main">` +
+    `<div class="rw-title">${esc(o.title)}</div>${o.sub ? `<div class="rw-sub">${esc(o.sub)}</div>` : ''}${members}` +
+    `<div class="rw-prog"><span>${prog}</span>${o.claimed || o.done ? '' : `<span class="rw-bar"><i style="width:${Math.min(100, o.n / o.total * 100)}%"></i></span>`}</div>` +
+    `</div><div class="rw-xp">+${o.xp}<small> XP</small></div></div>`;
+}
+// 並び：達成（受け取れる）→ 進行中 → 受け取り済み。段階のあるもの（group）は、まだの段階は次の1つだけ出す
+function rewardRows(items) {
+  const seen = {}, todo = [];
+  items.filter(o => !o.done && !o.claimed).forEach(o => { if (!o.group || !seen[o.group]) { todo.push(o); if (o.group) seen[o.group] = 1; } });
+  return [...items.filter(o => o.done && !o.claimed), ...todo, ...items.filter(o => o.claimed)].map(rewardRow).join('');
+}
+
 // ===== 各ページ（name → arg を受け取って { title, html } を返す） =====
 const VIEWS = {
   // コンプリート一覧：都道府県／鉄道路線
@@ -1614,6 +1768,43 @@ const VIEWS = {
         { icon: '🏁', n: lineDone, total: STATIONS ? LINES.length : 0, unit: '路線', color: STAT_COLOR.station },
         { icon: '🚉', n: stN, total: STATIONS ? STATIONS.length : 0, unit: '駅', color: STAT_COLOR.station },
       ], STATIONS ? '🏁＝全駅制覇した路線' : '駅データを読み込み中…') };
+  },
+  // リワード一覧：受け取れるリワード（いちばん上）と4つの分類
+  rewards() {
+    const all = rewardItems(), ready = all.filter(o => o.done && !o.claimed);
+    const sum = ready.reduce((a, o) => a + o.xp, 0);
+    const top = ready.length
+      ? `<button class="rw-all" data-claim="all">🎁 まとめて受け取る（${ready.length}件・+${sum} XP）</button>${ready.map(rewardRow).join('')}`
+      : '<div class="rw-none">いま受け取れるリワードはありません</div>';
+    const rows = REWARD_CATS.map(c => {
+      const list = all.filter(o => o.cat === c.id), r = list.filter(o => o.done && !o.claimed).length;
+      const got = list.filter(o => o.claimed).length;
+      const note = [r ? `🎁 ${r}件` : '', c.id === 'weekly' ? `${list.filter(o => o.done).length} / ${list.length} 達成・${bonusPeriod().left}` :
+        c.id === 'pref' && !STATIONS ? '駅データを読み込み中…' : `受け取り済み ${got}件`].filter(Boolean).join('　');
+      return navRow('rewardCat', c.id, c.label, { note });
+    }).join('');
+    return { title: '🎖️ リワード一覧', html: top + `<div class="rw-h2">リワードの種類</div>` + rows };
+  },
+  rewardCat(cat) {
+    const c = REWARD_CATS.find(x => x.id === cat) || REWARD_CATS[0];
+    const items = rewardItems(c.id);
+    let head = '', body = '';
+    if (c.id === 'weekly') {
+      const bp = bonusPeriod();
+      head = `今週（${bp.text}・${bp.left}）のミッション。チェックインした観光地を数えます。週が終わると、受け取っていないリワードは受け取れなくなります。`;
+      body = rewardRows(items);
+    } else if (c.id === 'pref') {
+      head = '観光地・駅のデータがある県が対象です（データを増やした県は自動で対象になります）。達成率は、市町村・観光地・駅・道の駅を合わせた割合。XP は県の総数 × 倍率（10%：×1、30%：×2、50%：×4、100%：×20）で、受け取ったときの総数で決まります。';
+      body = STATIONS ? (items.length ? rewardRows(items) : '<div class="empty">まだありません</div>') : '<div class="empty">駅データを読み込み中…</div>';
+    } else if (c.id === 'count') {
+      head = '一度訪問した観光地は1回だけ数えます（これまでの訪問も含む）。総数は10か所ごと、種類ごとは 10・25・50・100か所でリワード。';
+      body = `<div class="rw-h2">訪問した観光地の数（${Object.keys(state.spots).length}か所）</div>` + rewardRows(items.filter(o => o.group === 'total')) +
+        `<div class="rw-h2">種類ごと</div>` + rewardRows(items.filter(o => o.group !== 'total'));
+    } else {
+      head = 'セットの観光地を全部訪問すると達成（これまでの訪問も含む）。観光地の名前をタップすると詳細を開きます。';
+      body = items.length ? rewardRows(items) : '<div class="empty">まだありません</div>';
+    }
+    return { title: c.label, html: `<div class="rw-head">${head}</div>${body}` };
   },
   // 市町村の白地図（訪問済みは黄緑、未訪問は白）
   muniMap() {
@@ -1919,7 +2110,7 @@ function openPage(name) {
   pageStack = [{ name }];
   $('page').hidden = false;
   history.pushState({ tabilogPage: 1 }, '');
-  if (name === 'complete' || name === 'search') loadStations();
+  if (name === 'complete' || name === 'search' || name === 'rewards') loadStations();
   if (name === 'search') $('pageBody').innerHTML = ''; // 前の検索ページの入力欄を使い回さない
   renderPage();
   $('pageBody').scrollTop = 0;
@@ -1946,6 +2137,8 @@ $('pageClose').addEventListener('click', () => { if (pageStack.length) history.g
 $('pageBody').addEventListener('click', e => {
   const mm = e.target.closest('[data-mm]');
   if (mm) { mmFit(mm.dataset.mm); return; }
+  const cl = e.target.closest('[data-claim]');
+  if (cl) { claimRewards(cl.dataset.claim === 'all' ? rewardReady().map(o => o.id) : [cl.dataset.claim]); return; }
   const el = e.target.closest('[data-nav],[data-spot],[data-station],[data-filter]');
   if (!el) return;
   if (el.dataset.nav) pushPage(el.dataset.nav, el.dataset.arg);
@@ -2156,7 +2349,7 @@ function render() {
     `<span class="done-chip${c.spot ? ' tap' : ''}"${c.spot ? ` data-spot="${esc(c.spot)}"` : ''}>${esc(c.text)}</span>`).join('');
 
   // メニューのページを開いているときは、記録が変わったときだけ作り直す（GPSの更新のたびには作り直さない）
-  if (listDirty) { if (!$('page').hidden) renderPage(true); listDirty = false; }
+  if (listDirty) { updateRewardBadge(); if (!$('page').hidden) renderPage(true); listDirty = false; }
 
   // 駅の点（訪問済みは白抜き）は、駅の記録が変わったときだけ描き直す
   // （今日訪問した駅の半透明も含めるので、日付と「今日訪問したか」も比べる）
@@ -2180,7 +2373,7 @@ function renderBackupInfo() {
 $('export').addEventListener('click', () => {
   const real = demo ? realState : state; // テストモード中でも本物の記録を保存する
   const data = { app: 'tabilog', version: 1, exported: today(), xp: real.xp, visited: real.visited, spots: real.spots,
-    stations: real.stations, michi: real.michi, favs: real.favs, log: real.log };
+    stations: real.stations, michi: real.michi, favs: real.favs, log: real.log, rewards: real.rewards };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2272,7 +2465,14 @@ function parseBackup(text) {
   if (j.favs && typeof j.favs === 'object') {
     for (const [id, d] of Object.entries(j.favs)) if (typeof d === 'string') favs[id] = d;
   }
-  const s = { xp: Math.floor(j.xp), visited, spots, stations, michi, favs };
+  // 受け取ったリワード（リワード機能より前のファイルには無い）
+  const rewards = {};
+  if (j.rewards && typeof j.rewards === 'object') {
+    for (const [id, r] of Object.entries(j.rewards)) {
+      if (r && typeof r.d === 'string' && Number.isInteger(r.xp) && r.xp >= 0) rewards[id] = { d: r.d, xp: r.xp };
+    }
+  }
+  const s = { xp: Math.floor(j.xp), visited, spots, stations, michi, favs, rewards };
   s.log = Array.isArray(j.log)
     ? j.log.filter(e => e && ['muni', 'spot', 'station', 'michi'].includes(e.type) && typeof e.id === 'string' &&
         typeof e.name === 'string' && typeof e.at === 'string').slice(-LOG_MAX)
@@ -2316,7 +2516,7 @@ $('demoEnd').addEventListener('click', () => { if (demo) toggleDemo(); });
 map.on('click', e => { if (demo) setPosition(e.latlng.lat, e.latlng.lng, 0, true); });
 $('reset').addEventListener('click', () => {
   if (confirm('経験値と訪問記録をすべて消します。よろしいですか？')) {
-    state = { xp: 0, visited: {}, spots: {}, stations: {}, michi: {}, favs: {}, log: [] }; save(); render();
+    state = { xp: 0, visited: {}, spots: {}, stations: {}, michi: {}, favs: {}, log: [], rewards: {} }; save(); render();
   }
 });
 

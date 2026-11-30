@@ -38,6 +38,10 @@
 {"id":"glover-garden","type":"history","name":"グラバー園","pref":"長崎県","city":"長崎市","lat":32.7343,"lng":129.8692,"desc":"長崎港を見下ろす丘に洋館が並ぶ。旧グラバー住宅は世界遺産の構成資産。","wh":{"type":"culture","name":"明治日本の産業革命遺産 製鉄・製鋼、造船、石炭産業"}},
 {"id":"shurijo","type":"castle","name":"首里城","pref":"沖縄県","city":"那覇市","lat":26.217,"lng":127.7195,"desc":"琉球王国の王城。正殿は2019年の火災で焼失し、復元工事が進められている。","wh":{"type":"culture","name":"琉球王国のグスク及び関連遺産群"},"rare":true},
 {"id":"churaumi","type":"animal","name":"沖縄美ら海水族館","pref":"沖縄県","city":"本部町","lat":26.6943,"lng":127.8779,"desc":"ジンベエザメが泳ぐ巨大水槽「黒潮の海」で知られる水族館。"},
+{"id":"nachi-falls","type":"falls","name":"那智の滝","pref":"和歌山県","city":"那智勝浦町","lat":33.67251,"lng":135.889,"desc":"落差133mの日本一の名瀑で、日本三名瀑の一つ。滝そのものが飛瀧神社のご神体としてまつられている。","wh":{"type":"culture","name":"紀伊山地の霊場と参詣道"}},
+{"id":"amanohashidate","type":"sea","name":"天橋立（廻旋橋）","pref":"京都府","city":"宮津市","lat":35.55804,"lng":135.1855,"desc":"宮津湾にのびる約3.6kmの松並木の砂州で、日本三景の一つ。南の入口の廻旋橋から歩いて渡れる。"},
+{"id":"arima-onsen","type":"onsen","name":"有馬温泉（金の湯）","pref":"兵庫県","city":"神戸市","lat":34.79679,"lng":135.24793,"desc":"日本最古の温泉の一つで、日本三名泉に数えられる。赤茶色の「金泉」と透明な「銀泉」が湧く。"},
+{"id":"gero-onsen","type":"onsen","name":"下呂温泉（噴泉池）","pref":"岐阜県","city":"下呂市","lat":35.80759,"lng":137.24088,"desc":"飛騨川沿いに旅館が並ぶ、日本三名泉の一つ。肌がすべすべになる「美人の湯」として知られる。"},
 {"id":"kusatsu-yubatake","type":"onsen","name":"湯畑（草津温泉）","pref":"群馬県","city":"草津町","lat":36.6229,"lng":138.5967,"desc":"草津温泉の中心にある源泉。湯けむりが立ちのぼる湯畑と、夜のライトアップが名物。"},
 {"id":"kusatsu-sainokawara","type":"onsen","name":"西の河原公園（草津温泉）","pref":"群馬県","city":"草津町","lat":36.6241,"lng":138.5904,"desc":"あちこちから温泉が湧き出る公園。奥には大きな露天風呂もある。"},
 {"id":"ikaho-ishidangai","type":"onsen","name":"伊香保温泉 石段街","pref":"群馬県","city":"渋川市","lat":36.4977,"lng":138.9164,"desc":"伊香保温泉の石段の温泉街。365段の石段を上った先に伊香保神社がある。"},
@@ -947,5 +951,20 @@
 {"id":"michi-14159","name":"道の駅 木更津うまくたの里","pref":"千葉県","city":"木更津市","lat":35.35995,"lng":140.05248,"spot":"umakuta"},
 {"id":"michi-14173","name":"道の駅 いちかわ","pref":"千葉県","city":"市川市","lat":35.74884,"lng":139.91941},
 {"id":"michi-greenfarm-tateyama","name":"道の駅 グリーンファーム館山","pref":"千葉県","city":"館山市","lat":35.00069,"lng":139.9067}
+],
+"sets": [
+{"id":"sanmeien","name":"日本三名園","desc":"水戸の偕楽園・金沢の兼六園・岡山の後楽園。","xp":900,"spots":["kairakuen","kenrokuen","okayama-korakuen"]},
+{"id":"sanmeibaku","name":"日本三名瀑","desc":"華厳の滝・袋田の滝・那智の滝。","xp":900,"spots":["kegon-falls","fukuroda-falls","nachi-falls"]},
+{"id":"nihon-sankei","name":"日本三景","desc":"松島・天橋立・宮島（厳島神社）。","xp":900,"spots":["zuiganji","amanohashidate","itsukushima-jinja"]},
+{"id":"sanmeisen","name":"日本三名泉","desc":"草津温泉・有馬温泉・下呂温泉。","xp":900,"spots":["kusatsu-yubatake","arima-onsen","gero-onsen"]},
+{"id":"fuji-wh","name":"世界遺産「富士山」","desc":"世界文化遺産「富士山―信仰の対象と芸術の源泉」の構成資産（山梨県・静岡県）。","xp":2000,"spots":["kitaguchi-hongu-sengen","togawa-oshi-house","oshino-hakkai","oishi-park","kawaguchi-asama","fuji-omuro-sengen","funatsu-tainai","motosuko","yamanakako","fuji-hongu-sengen"]},
+{"id":"togoku-sansha","name":"東国三社","desc":"鹿島神宮・香取神宮・息栖神社。江戸時代には伊勢参りの後に「下三宮参り」としてめぐった。","xp":600,"spots":["kashima-jingu","katori-jingu","ikisu-jinja"]},
+{"id":"sanada","name":"真田ゆかりの地","desc":"真田氏の城（上田城・松代城・沼田城・岩櫃城）。","xp":800,"spots":["ueda-castle","matsushiro-castle","numata-castle","iwabitsu-castle"]},
+{"id":"oze","name":"尾瀬をめぐる","desc":"群馬側の入口の鳩待峠と、福島側の尾瀬沼。","xp":400,"spots":["hatomachi-toge","ozenuma"]},
+{"id":"suwa-taisha","name":"諏訪大社 四社まいり","desc":"上社本宮・上社前宮・下社秋宮・下社春宮。","xp":400,"spots":["suwataisha-kamisha-honmiya","suwataisha-kamisha-maemiya","suwataisha-shimosha-akimiya","suwataisha-shimosha-harumiya"]},
+{"id":"chichibu-sansha","name":"秩父三社","desc":"秩父神社・三峯神社・寶登山神社。","xp":300,"spots":["chichibu-jinja","mitsumine-jinja","hodosan-jinja"]},
+{"id":"takeda-shingen","name":"武田信玄ゆかりの地","desc":"武田氏の館の跡の武田神社、菩提寺の恵林寺、信玄が建てた甲斐善光寺。","xp":300,"spots":["takeda-jinja","erinji","kai-zenkoji"]},
+{"id":"uesugi-kenshin","name":"上杉謙信ゆかりの地","desc":"居城の春日山城と、謙信が学んだ林泉寺。","xp":200,"spots":["kasugayama","rinsenji-joetsu"]},
+{"id":"zenkoji-ryomairi","name":"善光寺 両参り","desc":"長野の善光寺と飯田の元善光寺。片方だけでは「片参り」と言われる。","xp":200,"spots":["zenkoji","motozenkoji"]}
 ]
 }
