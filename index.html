@@ -641,6 +641,8 @@ const SPOT_TYPES = {
   station:  { icon: '🚉', label: '駅' },   // 駅兼観光地（spots.json の station に駅の id）
 };
 const SPOT_TYPE_OTHER = { icon: '📍', label: '観光地' };
+// 駅の表示名（名前に「駅」を付ける。路面電車の「富山駅」「高岡駅」のように、もともと「駅」で終わる名前には付けない）
+const stLabel = n => /駅$/.test(n) ? n : n + '駅';
 const spotType = s => (s && SPOT_TYPES[s.type]) || SPOT_TYPE_OTHER;
 
 // ===== 保存データ =====
@@ -922,7 +924,7 @@ function refreshStationLayer() {
     const m = L.circleMarker([st.lat, st.lng], v
       ? { renderer: stationRenderer, radius: 6, color, weight: 3, fillColor: '#fff', opacity: alpha, fillOpacity: alpha, bubblingMouseEvents: false }
       : { renderer: stationRenderer, radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, bubblingMouseEvents: false });
-    m.bindPopup(`<div class="st-pop"><b>🚉 ${esc(st.name)}駅</b>${st.spot ? '<div>📍 駅兼観光地（観光地としてチェックイン）</div>' : ''}<div>${lineChips(st)}</div>` +
+    m.bindPopup(`<div class="st-pop"><b>🚉 ${esc(stLabel(st.name))}</b>${st.spot ? '<div>📍 駅兼観光地（観光地としてチェックイン）</div>' : ''}<div>${lineChips(st)}</div>` +
       `<span>${v ? `✅ 訪問済み ${v.count}回` : '未訪問'}</span></div>`, { closeButton: false, offset: [0, -4] });
     m.on('click', () => { if (demo) setPosition(st.lat, st.lng, 0, true); }); // テストモードではタップした駅にいることにする
     m.addTo(stationLayer);
@@ -1338,7 +1340,7 @@ $('stCheckin').addEventListener('click', () => {
   state.xp += gain;
   save();
   const after = levelOf(state.xp);
-  toast(`${title}<br>${esc(st.name)}駅<div class="big">+${gain} XP</div>` +
+  toast(`${title}<br>${esc(stLabel(st.name))}<div class="big">+${gain} XP</div>` +
         (after > before ? `<div>⬆ レベルアップ！ Lv${after}</div>` : '') +
         (demo ? '<div style="font-size:12px;opacity:.8">テストモードのため保存されません</div>' : ''));
   render();
@@ -1349,9 +1351,9 @@ function renderStations() {
   const n = nearestStation(), box = $('stBox');
   if (!n || n.dist > STATION_RADIUS_M) { box.hidden = true; return; }
   const v = state.stations[n.st.id], block = stationBlock(n);
-  if (v && v.last === today()) { box.hidden = true; doneChips.push({ text: `✅ 🚉 ${n.st.name}駅` }); return; }
+  if (v && v.last === today()) { box.hidden = true; doneChips.push({ text: `✅ 🚉 ${stLabel(n.st.name)}` }); return; }
   box.hidden = false;
-  $('stName').textContent = `🚉 ${n.st.name}駅`;
+  $('stName').textContent = `🚉 ${stLabel(n.st.name)}`;
   $('stStatus').innerHTML = v
     ? `<span class="status old">訪問済み ${v.count}回</span>`
     : '<span class="status new">未訪問！</span>';
@@ -1488,7 +1490,7 @@ const bestBadge = v => { const b = bestMedal(v); return b === null ? '' : ' ' + 
 const stationItem = (st, sub) => {
   const v = stRec(st.id);
   return item({ mark: v ? '✅' : '・', todo: !v, attrs: `data-station="${esc(st.id)}"`,
-    name: `${esc(st.name)}駅${st.spot ? ' <small style="color:#7b4fc9">📍駅兼観光地</small>' : ''}`, sub, right: visitRight(v) });
+    name: `${esc(stLabel(st.name))}${st.spot ? ' <small style="color:#7b4fc9">📍駅兼観光地</small>' : ''}`, sub, right: visitRight(v) });
 };
 const WEEK = '日月火水木金土';
 const fmtDay = d => { const [y, m, dd] = d.split('-').map(Number); return `${y}年${m}月${dd}日（${WEEK[new Date(y, m - 1, dd).getDay()]}）`; };
@@ -1947,7 +1949,7 @@ const VIEWS = {
       const icon = e.type === 'muni' ? '🏙️' : e.type === 'station' ? '🚉' : e.type === 'michi' ? MICHI_TYPE.icon : spotType(s).icon;
       const label = e.type === 'muni' ? '市町村' : e.type === 'station' ? '駅' : e.type === 'michi' ? MICHI_TYPE.label : spotType(s).label;
       const attrs = (e.type === 'spot' || e.type === 'michi') ? `data-spot="${esc(e.id)}"` : e.type === 'station' ? `data-station="${esc(e.id)}"` : '';
-      rows.push(item({ mark: icon, attrs, name: esc(e.name) + (e.type === 'station' ? '駅' : ''),
+      rows.push(item({ mark: icon, attrs, name: esc(e.type === 'station' ? stLabel(e.name) : e.name),
         sub: esc([label, e.pref].filter(Boolean).join('・')),
         right: (e.at.length > 10 ? e.at.slice(11, 16) : '時刻不明') + (typeof e.xp === 'number' ? `<br>${e.bonus ? '🎁 ' : ''}+${e.xp} XP` : '') +
           (e.medal ? `<br>${medalBadge(e.medal)}` : '') }));
@@ -2053,7 +2055,7 @@ function searchResultsHtml(q) {
     (list.length ? items(list.slice(0, SEARCH_MAX).map(row)) + more(list.length) : '<div class="list-note">見つかりませんでした</div>');
   const spots = pick(SPOTS, s => s.name);
   const michi = pick(MICHI.filter(m => !m.spot), m => m.name); // 観光地を兼ねる道の駅は観光地の方に出る
-  const sts = STATIONS ? pick(STATIONS, s => s.name + '駅') : null;
+  const sts = STATIONS ? pick(STATIONS, s => stLabel(s.name)) : null;
   const spotRow = s => { const v = state.spots[s.id], t = spotType(s);
     return item({ mark: v ? '✅' : '・', todo: !v, attrs: `data-spot="${esc(s.id)}"`,
       name: `${t.icon} ${esc(s.name)}${s.rare ? ' ✨' : ''}${s.michi ? ' 🚗' : ''}${state.favs[s.id] ? ' <span style="color:#f0b400">★</span>' : ''}${bestBadge(v)}`,
