@@ -553,8 +553,10 @@ const medalBadge = (r, size) => { const t = medalTier(r);
 // ===== 今週のボーナス観光地（2026-11-28 追加） =====
 // 毎週（月曜0時〜日曜24時、端末の時刻）、観光地が10か所以上ある県から、20か所に1つ（四捨五入・最大5か所）をボーナスにする。
 // 週の日付と観光地の id から計算して決めるので、サーバーなしで友人全員が同じ観光地になる。前の週のボーナスは次の週には選ばない。
-// ボーナスはその週に1回だけ：+150 XP、メダルが出やすい。記録は state.spots[id].bw（ボーナスを受け取った週の月曜日）と bn（受け取った回数）
-const XP_BONUS = 150;
+// ボーナスはその週に1回だけ：+200 XP、メダルが出やすい。記録は state.spots[id].bw（ボーナスを受け取った週の月曜日）と bn（受け取った回数）
+// 1週間に受け取れるのは全部で BONUS_WEEK_MAX 回まで（2026-12-01。XP も 150 から 200 に変更）
+const XP_BONUS = 200;
+const BONUS_WEEK_MAX = 3;
 const BONUS_MIN_SPOTS = 10;   // 観光地がこれより少ない県は対象外（全国枠しかない県で同じ観光地が毎週選ばれないように）
 const BONUS_PER = 20;         // 観光地20か所に1つ
 const BONUS_MAX = 5;          // 1つの県の上限
@@ -596,7 +598,18 @@ function bonusFor(week) {
 }
 const isBonus = s => !!s && bonusFor(weekKey()).has(s.id);
 const bonusUsed = v => !!v && v.bw === weekKey();       // 今週のボーナスを受け取り済み
-const bonusOpen = s => isBonus(s) && !bonusUsed(state.spots[s.id]); // まだボーナスを受け取れる
+// 今週受け取ったボーナスの数（BONUS_WEEK_MAX まで。2026-12-01 追加）。記録が変わったとき（save）・週が変わったとき・記録が入れ替わったときだけ数え直す
+let saveVer = 0, bonusCntCache = null;
+function bonusCountWeek() {
+  const wk = weekKey(), c = bonusCntCache;
+  if (c && c.st === state && c.wk === wk && c.ver === saveVer) return c.n;
+  const n = Object.values(state.spots).filter(v => v && v.bw === wk).length;
+  bonusCntCache = { st: state, wk, ver: saveVer, n };
+  return n;
+}
+const bonusLeft = () => Math.max(0, BONUS_WEEK_MAX - bonusCountWeek()); // 今週あと何回ボーナスを受け取れるか
+// まだボーナスを受け取れる（その観光地で今週まだ受け取っていない、かつ今週の上限に達していない）
+const bonusOpen = s => isBonus(s) && !bonusUsed(state.spots[s.id]) && bonusLeft() > 0;
 const fmtMD = d => { const [, m, dd] = d.split('-').map(Number); return `${m}/${dd}（${'日月火水木金土'[new Date(d + 'T00:00:00').getDay()]}）`; };
 // 今週の期間と残り（日曜日は「今日まで」）
 function bonusPeriod() {
@@ -680,7 +693,7 @@ function addLog(type, id, name, pref, xp, medal, bonus) {
 }
 // テストモード中は保存しない。記録が変わったので一覧は作り直す
 let listDirty = true;
-function save() { listDirty = true; if (demo) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
+function save() { listDirty = true; saveVer++; if (demo) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
 
 // ===== レベル計算（Lv2=100, Lv3=300, Lv4=600 …） =====
 const needXp = L => 50 * (L - 1) * L;
@@ -1645,11 +1658,14 @@ function closeMuniMap() { if (mmMap) { mmMap.remove(); mmMap = null; mmLayers = 
 //            t:種類のまとまり:10|25|50|100（種類ごと）、s:セットid（セットボーナス）
 let SETS = [];                       // spots.json の sets：{ id, name, desc, xp, spots:[観光地id] }
 const WM_XP = 100;                   // ウィークリーミッション1つ
+const WM_ALL_N = 3;                  // 「ウィークリーミッションを3つ達成」の数
 const WM_MIN_SPOTS = 15;             // 今週の種類に選ぶのは、観光地がこれ以上ある種類だけ
 // XP＝県の総数 × mul（四捨五入）。2026-11-30 に ×1・2・4・20 から1.5倍に変更
 const PREF_TIERS = [{ p: 10, mul: 1.5 }, { p: 30, mul: 3 }, { p: 50, mul: 6 }, { p: 100, mul: 30 }];
-const TYPE_TIERS = [{ n: 10, xp: 200 }, { n: 25, xp: 500 }, { n: 50, xp: 1000 }, { n: 100, xp: 2000 }];
-const countXp = m => 100 + 50 * Math.floor(m / 50); // 観光地の総数 m か所のリワード（10か所ごと）
+// 2026-12-01 に 200・500・1,000・2,000 から1.5倍に変更
+const TYPE_TIERS = [{ n: 10, xp: 300 }, { n: 25, xp: 750 }, { n: 50, xp: 1500 }, { n: 100, xp: 3000 }];
+// 観光地の総数 m か所のリワード（10か所ごと）。150 から始まり、50か所ごとに +50（上限なし）。2026-12-01 に 100 始まりから変更
+const countXp = m => 150 + 50 * Math.floor(m / 50);
 const TYPE_GROUPS = [
   { id: 'jinja',  label: '⛩️ 神社・寺', types: ['shrine', 'temple'] },
   { id: 'shiro',  label: '🏯 城・歴史', types: ['castle', 'history'] },
@@ -1672,6 +1688,8 @@ function weeklyTypes(week) {
   return Object.keys(SPOT_TYPES).filter(t => t !== 'station' && (cnt[t] || 0) >= WM_MIN_SPOTS)
     .map(t => ({ t, h: hash32(week + '|mission|' + t) })).sort((a, b) => a.h - b.h || (a.t < b.t ? -1 : 1)).slice(0, 2).map(x => x.t);
 }
+// セットの観光地がある県（北から順。複数の県にまたがる観光地はそれぞれの県。2026-12-01 追加）
+const setPrefs = st => [...new Set(st.spots.flatMap(id => spotIndex[id] ? spotPrefs(spotIndex[id]) : []))].sort((a, b) => prefRank(a) - prefRank(b));
 // 都道府県達成率の対象：観光地・駅のデータがある県（駅があり、観光地が10か所以上）
 const rewardPrefs = () => STATIONS ? PREF_ORDER.filter(p => STATIONS.some(s => s.pref === p) && SPOTS.filter(s => s.pref === p).length >= BONUS_MIN_SPOTS) : [];
 // リワードの一覧（cat を指定するとその分類だけ）。{ id, cat, group?, title, sub?, xp, n, total, done, claimed, set? }
@@ -1685,11 +1703,21 @@ function rewardItems(cat) {
   };
   if (!cat || cat === 'weekly') {
     const w = weekKey(), end = addDays(w, 7), types = weeklyTypes(w);
-    const logs = state.log.filter(e => e.type === 'spot' && e.at.slice(0, 10) >= w && e.at.slice(0, 10) < end);
-    add({ id: `w:${w}:visit`, cat: 'weekly', title: '観光地に3回チェックイン', sub: '行ったことのある観光地もOK', xp: WM_XP, n: logs.length, total: 3 });
-    if (types.length) add({ id: `w:${w}:type`, cat: 'weekly', xp: WM_XP, total: 1,
+    const week = state.log.filter(e => e.at.slice(0, 10) >= w && e.at.slice(0, 10) < end);
+    const logs = week.filter(e => e.type === 'spot');
+    const wk = [];
+    wk.push({ id: `w:${w}:visit`, cat: 'weekly', title: '観光地に3回チェックイン', sub: '行ったことのある観光地もOK', xp: WM_XP, n: logs.length, total: 3 });
+    if (types.length) wk.push({ id: `w:${w}:type`, cat: 'weekly', xp: WM_XP, total: 1,
       title: types.map(t => SPOT_TYPES[t].icon + ' ' + SPOT_TYPES[t].label).join(' か ') + ' に1回チェックイン', sub: '今週の種類',
       n: logs.filter(e => spotIndex[e.id] && types.includes(spotIndex[e.id].type)).length });
+    // 市町村に3回チェックイン（2026-12-01 追加。同じ市町村も1日1回数えるので、3日アプリを開くだけでも達成できる）
+    wk.push({ id: `w:${w}:muni`, cat: 'weekly', title: '市町村に3回チェックイン', sub: '行ったことのある市町村もOK（同じ市町村は1日1回）', xp: WM_XP,
+      n: week.filter(e => e.type === 'muni').length, total: 3 });
+    // ほかのウィークリーミッションを3つ達成（受け取っていなくても、達成していれば数える。2026-12-01 追加）
+    const wn = wk.filter(o => o.n >= o.total).length;
+    wk.push({ id: `w:${w}:all`, cat: 'weekly', title: `ウィークリーミッションを${WM_ALL_N}つ達成`, sub: 'このミッション以外の3つ', xp: WM_XP,
+      n: wn, total: WM_ALL_N });
+    wk.forEach(add);
   }
   if (!cat || cat === 'pref') for (const p of rewardPrefs()) {
     const s = prefStats(p), parts = [s.muni, s.spot, s.st, s.michi].filter(x => x[1] > 0);
@@ -1712,7 +1740,7 @@ function rewardItems(cat) {
     }
   }
   if (!cat || cat === 'set') for (const st of SETS)
-    add({ id: `s:${st.id}`, cat: 'set', title: st.name, sub: st.desc, xp: st.xp, set: st,
+    add({ id: `s:${st.id}`, cat: 'set', title: `${st.name}（${setPrefs(st).join('・')}）`, sub: st.desc, xp: st.xp, set: st,
       n: st.spots.filter(id => state.spots[id]).length, total: st.spots.length });
   return out;
 }
@@ -1977,20 +2005,21 @@ const VIEWS = {
     const here = current ? L.latLng(current.lat, current.lng) : null;
     const list = SPOTS.filter(s => set.has(s.id)).map(s => ({ s, d: here ? here.distanceTo([s.lat, s.lng]) : null }));
     const prefs = [...new Set(list.map(x => x.s.pref))].sort((a, b) => prefRank(a) - prefRank(b));
-    const done = list.filter(x => bonusUsed(state.spots[x.s.id])).length;
-    let html = `<div class="list-note"><b>${bp.text}</b>（${bp.left}）　受け取り済み ${done} / ${list.length}<br>` +
-      `ボーナスは週に1回：+${XP_BONUS} XP、メダルが出やすくなります（1回目 1〜49・2回目 1〜39・3回目以降 1〜29）。毎週月曜日に入れ替わります。</div>`;
+    const done = bonusCountWeek(), left = bonusLeft();
+    let html = `<div class="list-note"><b>${bp.text}</b>（${bp.left}）　受け取り ${done} / ${BONUS_WEEK_MAX}回` +
+      (left ? `（あと${left}回）` : '（今週はもう受け取れません）') + '<br>' +
+      `ボーナスは1か所につき週に1回、全部で週${BONUS_WEEK_MAX}回まで：+${XP_BONUS} XP、メダルが出やすくなります（1回目 1〜49・2回目 1〜39・3回目以降 1〜29）。毎週月曜日に入れ替わります。</div>`;
     if (!list.length) return { title: '🎁 今週のボーナス', html: html + '<div class="empty">観光地データを読み込み中…</div>' };
     prefs.forEach(p => {
       const rows = list.filter(x => x.s.pref === p)
         .sort((a, b) => a.d !== null && b.d !== null ? a.d - b.d : prefRank(a.s.pref) - prefRank(b.s.pref) || (a.s.name < b.s.name ? -1 : 1))
         .map(({ s, d }) => {
-          const v = state.spots[s.id], used = bonusUsed(v);
+          const v = state.spots[s.id], used = bonusUsed(v), closed = used || !left;
           const base = v ? spotRevisitXp(s) : s.rare ? XP_RARE_NEW : XP_SPOT_NEW;
-          return item({ mark: used ? '✅' : '🎁', todo: used, attrs: `data-spot="${esc(s.id)}"`,
+          return item({ mark: used ? '✅' : closed ? '・' : '🎁', todo: closed, attrs: `data-spot="${esc(s.id)}"`,
             name: `${spotType(s).icon} ${esc(s.name)}${s.rare ? ' ✨' : ''}${state.favs[s.id] ? ' <span style="color:#f0b400">★</span>' : ''}${bestBadge(v)}`,
             sub: esc([spotType(s).label, s.city, d !== null ? fmtDist(d) : ''].filter(Boolean).join('・')),
-            right: used ? '受け取り済み' : `+${base + XP_BONUS} XP<br>${v ? v.count + '回' : '未訪問'}` });
+            right: used ? '受け取り済み' : closed ? '今週は終了' : `+${base + XP_BONUS} XP<br>${v ? v.count + '回' : '未訪問'}` });
         });
       html += `<div class="sec-h">${esc(p)}（${rows.length}）</div>` + items(rows);
     });
@@ -2205,10 +2234,11 @@ function openSpotDetail(id) {
   const bon = !isM && isBonus(s), bp = bonusPeriod();
   $('dBonus').hidden = !bon;
   if (bon) {
-    const used = bonusUsed(v);
-    $('dBonus').className = 'detail-bonus' + (used ? ' used' : '');
+    const used = bonusUsed(v), full = !used && !bonusLeft();
+    $('dBonus').className = 'detail-bonus' + (used || full ? ' used' : '');
     $('dBonus').textContent = used ? `🎁 今週のボーナスは受け取り済み（${bp.text}）`
-      : `🎁 今週のボーナス：+${XP_BONUS} XP・メダルが出やすい（${bp.text}・${bp.left}）`;
+      : full ? `🎁 今週のボーナスは${BONUS_WEEK_MAX}回受け取ったので終わりです（${bp.text}）`
+      : `🎁 今週のボーナス：+${XP_BONUS} XP・メダルが出やすい（${bp.text}・${bp.left}・今週あと${bonusLeft()}回）`;
   }
   $('dStatus').textContent = v ? '✅ 訪問済み' : '未訪問';
   $('dFirst').textContent = v ? v.first : '未訪問';
