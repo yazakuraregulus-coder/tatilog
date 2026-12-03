@@ -1339,14 +1339,16 @@ function nearestStation() {
     if (st.spot) return; // 駅兼観光地は観光地としてチェックインする
     let d = here.distanceTo([st.lat, st.lng]);
     (st.p || []).forEach(pt => { d = Math.min(d, here.distanceTo(pt)); });
-    if (!best || d < best.dist) best = { st, dist: d };
+    // 範囲は駅ごとに変えられる（st.r。地下駅は出口がホームから離れているので広い。2026-12-03）。範囲内の駅を優先し、その中で一番近い駅にする
+    const r = st.r || STATION_RADIUS_M, inR = d <= r;
+    if (!best || (inR && !best.inR) || (inR === best.inR && d < best.dist)) best = { st, dist: d, inR };
   });
   return best;
 }
 
 // 駅にチェックインできない理由（できるなら null）
 function stationBlock(n) {
-  if (!n || n.dist > STATION_RADIUS_M) return '範囲外';
+  if (!n || !n.inR) return '範囲外';
   if (!demo && current.acc > MAX_ACC_M) return `GPS精度が低いです（${MAX_ACC_M}m以内で可能）`;
   const v = state.stations[n.st.id];
   if (v && v.last === today()) return '今日はチェックイン済み';
@@ -1376,10 +1378,10 @@ $('stCheckin').addEventListener('click', () => {
   render();
 });
 
-// 駅の近く（STATION_RADIUS_M 以内）にいるときだけ案内カードを出す
+// 駅の範囲内（STATION_RADIUS_M か、駅ごとの r）にいるときだけ案内カードを出す
 function renderStations() {
   const n = nearestStation(), box = $('stBox');
-  if (!n || n.dist > STATION_RADIUS_M) { box.hidden = true; return; }
+  if (!n || !n.inR) { box.hidden = true; return; }
   const v = state.stations[n.st.id], block = stationBlock(n);
   if (v && v.last === today()) { box.hidden = true; doneChips.push({ text: `✅ 🚉 ${stLabel(n.st.name)}` }); return; }
   box.hidden = false;
@@ -1697,7 +1699,7 @@ function weeklyTypes(week) {
 const setPrefs = st => [...new Set(st.spots.flatMap(id => spotIndex[id] ? spotPrefs(spotIndex[id]) : []))].sort((a, b) => prefRank(a) - prefRank(b));
 // 都道府県達成率の対象：観光地・駅のデータがある県（駅があり、観光地が10か所以上）
 // REWARD_HOLD：データを追加している途中の県。総数が少ないうちに受け取ると低いXPで確定してしまうので、追加が終わるまで対象にしない
-const REWARD_HOLD = ['東京都']; // 23区の駅と観光地を追加し終えたら外す（2026-12-03）
+const REWARD_HOLD = []; // 例：['東京都']（2026-12-03 に23区を追加し終えたので外した）
 const rewardPrefs = () => STATIONS ? PREF_ORDER.filter(p => !REWARD_HOLD.includes(p) && STATIONS.some(s => s.pref === p) && SPOTS.filter(s => s.pref === p).length >= BONUS_MIN_SPOTS) : [];
 // リワードの一覧（cat を指定するとその分類だけ）。{ id, cat, group?, title, sub?, xp, n, total, done, claimed, set? }
 function rewardItems(cat) {
@@ -1731,7 +1733,7 @@ function rewardItems(cat) {
     const N = parts.reduce((a, x) => a + x[0], 0), T = parts.reduce((a, x) => a + x[1], 0);
     if (!T) continue;
     for (const t of PREF_TIERS) add({ id: `p:${p}:${t.p}`, cat: 'pref', group: p, title: `${p} ${t.p}%達成`,
-      sub: `総合の達成率 ${Math.floor(N / T * 1000) / 10}%`, xp: Math.round(T * t.mul), n: N, total: Math.ceil(T * t.p / 100) });
+      sub: `総合の達成率 ${Math.floor(N / T * 1000) / 10}%${p === '東京都' ? '（離島を除く）' : ''}`, xp: Math.round(T * t.mul), n: N, total: Math.ceil(T * t.p / 100) });
   }
   if (!cat || cat === 'count') {
     const ids = Object.keys(state.spots), n = ids.length;
