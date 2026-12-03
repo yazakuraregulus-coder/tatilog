@@ -574,9 +574,13 @@ function hash32(str) {
 }
 // ある週のボーナス（exclude は前の週のボーナス）。観光地ごとに週と id から点数を出し、県ごとに点数の小さい順に選ぶ
 // （観光地を追加しても、その観光地が選ばれない限り、ほかのボーナスは変わらない）
+// 東京都の離島（伊豆諸島・小笠原諸島）。船や飛行機でしか行けないので、今週のボーナスと都道府県達成率のリワードには入れない（2026-12-03）。
+// チェックイン・コンプリート一覧・市町村の数には普通に入る
+const ISLAND_CITIES = ['大島町', '利島村', '新島村', '神津島村', '三宅村', '御蔵島村', '八丈町', '青ヶ島村', '小笠原村'];
+const isIsland = o => o.pref === '東京都' && ISLAND_CITIES.includes(o.city);
 function bonusPick(week, exclude) {
   const byPref = {};
-  SPOTS.forEach(s => { (byPref[s.pref] = byPref[s.pref] || []).push(s); });
+  SPOTS.forEach(s => { if (!isIsland(s)) (byPref[s.pref] = byPref[s.pref] || []).push(s); });
   const out = new Set();
   Object.values(byPref).forEach(list => {
     if (list.length < BONUS_MIN_SPOTS) return;
@@ -1467,13 +1471,14 @@ function muniByPref() {
 }
 
 // 都道府県ごとの達成状況 [訪問数, 総数]（総数が分からないときは null）
-function prefStats(p) {
-  const mb = muniByPref();
-  const muniVisited = Object.values(state.visited).filter(v => v.pref === p).length;
-  const spots = SPOTS.filter(s => spotPrefs(s).includes(p));
+// noIsland = true：東京都の離島を除いて数える（都道府県達成率のリワード用）
+function prefStats(p, noIsland) {
+  const mb = muniByPref(), ok = o => !noIsland || !isIsland(o);
+  const muniVisited = Object.values(state.visited).filter(v => v.pref === p && ok(v)).length;
+  const spots = SPOTS.filter(s => spotPrefs(s).includes(p) && ok(s));
   const sts = STATIONS ? STATIONS.filter(s => s.pref === p) : null;
   return {
-    muni: [muniVisited, mb && mb[p] ? mb[p].length : null],
+    muni: [muniVisited, mb && mb[p] ? mb[p].filter(c => ok({ pref: p, city: c })).length : null],
     spot: [spots.filter(s => state.spots[s.id]).length, spots.length],
     st: [sts ? sts.filter(s => stRec(s.id)).length : 0, sts ? sts.length : null],
     michi: (ms => [ms.filter(m => michiRec(m)).length, ms.length])(MICHI.filter(m => m.pref === p)),
@@ -1691,7 +1696,9 @@ function weeklyTypes(week) {
 // セットの観光地がある県（北から順。複数の県にまたがる観光地はそれぞれの県。2026-12-01 追加）
 const setPrefs = st => [...new Set(st.spots.flatMap(id => spotIndex[id] ? spotPrefs(spotIndex[id]) : []))].sort((a, b) => prefRank(a) - prefRank(b));
 // 都道府県達成率の対象：観光地・駅のデータがある県（駅があり、観光地が10か所以上）
-const rewardPrefs = () => STATIONS ? PREF_ORDER.filter(p => STATIONS.some(s => s.pref === p) && SPOTS.filter(s => s.pref === p).length >= BONUS_MIN_SPOTS) : [];
+// REWARD_HOLD：データを追加している途中の県。総数が少ないうちに受け取ると低いXPで確定してしまうので、追加が終わるまで対象にしない
+const REWARD_HOLD = ['東京都']; // 23区の駅と観光地を追加し終えたら外す（2026-12-03）
+const rewardPrefs = () => STATIONS ? PREF_ORDER.filter(p => !REWARD_HOLD.includes(p) && STATIONS.some(s => s.pref === p) && SPOTS.filter(s => s.pref === p).length >= BONUS_MIN_SPOTS) : [];
 // リワードの一覧（cat を指定するとその分類だけ）。{ id, cat, group?, title, sub?, xp, n, total, done, claimed, set? }
 function rewardItems(cat) {
   const out = [];
@@ -1720,7 +1727,7 @@ function rewardItems(cat) {
     wk.forEach(add);
   }
   if (!cat || cat === 'pref') for (const p of rewardPrefs()) {
-    const s = prefStats(p), parts = [s.muni, s.spot, s.st, s.michi].filter(x => x[1] > 0);
+    const s = prefStats(p, true), parts = [s.muni, s.spot, s.st, s.michi].filter(x => x[1] > 0);
     const N = parts.reduce((a, x) => a + x[0], 0), T = parts.reduce((a, x) => a + x[1], 0);
     if (!T) continue;
     for (const t of PREF_TIERS) add({ id: `p:${p}:${t.p}`, cat: 'pref', group: p, title: `${p} ${t.p}%達成`,
