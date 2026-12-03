@@ -1168,7 +1168,15 @@
 {"id":"kameari-station","type":"station","name":"亀有駅（両さんの像）","pref":"東京都","city":"葛飾区","lat":35.76654,"lng":139.84756,"desc":"漫画「こちら葛飾区亀有公園前派出所」の舞台の駅。駅前に主人公の像が立つ。","station":"st-003199"},
 {"id":"kasai-aquarium","type":"animal","name":"葛西臨海水族園","pref":"東京都","city":"江戸川区","lat":35.64066,"lng":139.86205,"desc":"マグロが群れで泳ぐ大きな水槽で知られる水族館。"},
 {"id":"edogawa-zoo","type":"animal","name":"江戸川区自然動物園","pref":"東京都","city":"江戸川区","lat":35.67099,"lng":139.85846,"desc":"レッサーパンダやペンギンを見られる、行船公園の中の小さな動物園。"},
-{"id":"metro-museum","type":"history","name":"地下鉄博物館","pref":"東京都","city":"江戸川区","lat":35.66353,"lng":139.87421,"desc":"日本で最初の地下鉄の車両などを展示する博物館。"}
+{"id":"metro-museum","type":"history","name":"地下鉄博物館","pref":"東京都","city":"江戸川区","lat":35.66353,"lng":139.87421,"desc":"日本で最初の地下鉄の車両などを展示する博物館。"},
+{"id":"omiya-bonsai-village","type":"flower","name":"大宮盆栽村","pref":"埼玉県","city":"さいたま市","lat":35.92639,"lng":139.63103,"desc":"関東大震災のあとに東京の盆栽業者が移り住んでできた町。今も盆栽園が点在する。"},
+{"id":"nagatoro-station","type":"station","name":"長瀞駅（明治時代の木造駅舎）","pref":"埼玉県","city":"長瀞町","lat":36.0955,"lng":139.11231,"desc":"秩父鉄道の駅。明治時代に建てられた木造の駅舎が、関東の駅百選に選ばれている。","station":"st-002635"},
+{"id":"mikurigaike","type":"lake","name":"みくりが池","pref":"富山県","city":"立山町","lat":36.5813,"lng":137.5967,"desc":"室堂にある火山湖。青い湖面に立山の山々が映る。"},
+{"id":"toyama-shiyakusho","type":"tower","name":"富山市役所展望塔","pref":"富山県","city":"富山市","lat":36.69591,"lng":137.21363,"desc":"高さ約70mの展望塔。晴れた日は立山連峰と富山の街並みを見渡せる。"},
+{"id":"sanada-tei","type":"history","name":"真田邸（松代）","pref":"長野県","city":"長野市","lat":36.5632,"lng":138.19666,"desc":"松代藩主の真田家が、江戸時代の終わりに建てた御殿。近くに真田宝物館がある。"},
+{"id":"hida-furukawa-station","type":"station","name":"飛騨古川駅（映画の舞台の駅）","pref":"岐阜県","city":"飛騨市","lat":36.23662,"lng":137.18998,"desc":"アニメ映画「君の名は。」に登場する風景のモデルとして知られる駅。","station":"st-002502"},
+{"id":"shibata-jinja","type":"castle","name":"北の庄城址（柴田神社）","pref":"福井県","city":"福井市","lat":36.06029,"lng":136.2195,"desc":"戦国武将・柴田勝家の居城の跡。勝家とお市の方をまつる神社がある。"},
+{"id":"kanegasaki-gu","type":"shrine","name":"金崎宮","pref":"福井県","city":"敦賀市","lat":35.66453,"lng":136.07412,"desc":"金ヶ崎城跡のふもとにある神社。桜の名所で、恋の宮としても知られる。"}
 ],
 "michi": [
 {"id":"michi-263","name":"道の駅 奥久慈だいご","pref":"茨城県","city":"大子町","lat":36.76859,"lng":140.35923},
