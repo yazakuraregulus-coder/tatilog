@@ -741,6 +741,22 @@ map.createPane('stations').style.zIndex = 640;
 map.createPane('me').style.zIndex = 650;
 const marker = L.circleMarker([0, 0], { pane: 'me', radius: 8, color: '#fff', weight: 3, fillColor: '#1e6f5c', fillOpacity: 1 });
 const accCircle = L.circle([0, 0], { radius: 0, color: '#1e6f5c', weight: 1, fillOpacity: 0.1 });
+// 拡大・縮小や2本指の移動の途中か。Leaflet は操作が終わるまで SVG の層を丸ごとずらして表示しているので、
+// 途中で現在地の点や駅の丸を描き直すと、動かした分だけずれる。操作が終わる（moveend）まで待って描く
+let mapZooming = false, pendingPos = null, pendingResize = false;
+map.on('zoomstart', () => { mapZooming = true; });
+map.on('zoomend', () => { mapZooming = false; });
+map.on('moveend', () => {
+  if (mapZooming) return;
+  if (pendingResize) { pendingResize = false; map.invalidateSize(); }
+  if (pendingPos) { const p = pendingPos; pendingPos = null; drawPosition(p.ll, p.acc); }
+});
+function drawPosition(ll, acc) {
+  if (mapZooming) { pendingPos = { ll, acc }; return; }
+  marker.setLatLng(ll).addTo(map);
+  accCircle.setLatLng(ll).setRadius(acc || 0).addTo(map);
+  if (firstFix || demo) { firstFix = false; map.setView(ll, Math.max(map.getZoom(), 14)); }
+}
 
 // 観光地の印（種類ごとのアイコン。未訪問は紫のふち、訪問済みは黄緑のふち、今日訪問したものは半透明、レア枠は金の枠）
 function spotIcon(s, visited, fav, todayVisited, bonus) {
@@ -929,6 +945,7 @@ let showStations = true;
 try { showStations = localStorage.getItem(SHOW_STATIONS_KEY) !== '0'; } catch (e) {}
 let stationSig = '';
 function refreshStationLayer() {
+  if (mapZooming) return; // 地図の操作中に描くとずれる。終わったとき（moveend）に描き直される
   stationLayer.clearLayers();
   updateStationToggle();
   if (!STATIONS || !showStations || map.getZoom() < STATION_MIN_ZOOM) return;
@@ -1019,7 +1036,7 @@ let failCount = 0;
 const $ = id => document.getElementById(id);
 
 // 観光地の案内が出たり消えたりして地図の高さが変わったら、地図を描き直す
-if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+if (window.ResizeObserver) new ResizeObserver(() => { if (mapZooming) pendingResize = true; else map.invalidateSize(); }).observe($('map'));
 
 function startWatch() {
   if (!window.isSecureContext) {
@@ -1046,6 +1063,7 @@ function clearPosition() {
   current = null; lastLookup = null; firstFix = true;
   lookupSeq++; lookupPending = false; clearTimeout(retryTimer); failCount = 0; // 調べている途中のテスト地点の結果は捨てる
   clearTimeout(stillTimer); fixes = [];
+  pendingPos = null;
   marker.remove(); accCircle.remove();
 }
 
@@ -1079,9 +1097,7 @@ function movingBlock() {
 
 function setPosition(lat, lng, acc, force, gpsSpeed) {
   const ll = L.latLng(lat, lng);
-  marker.setLatLng(ll).addTo(map);
-  accCircle.setLatLng(ll).setRadius(acc || 0).addTo(map);
-  if (firstFix || demo) { map.setView(ll, Math.max(map.getZoom(), 14)); firstFix = false; }
+  drawPosition(ll, acc);
   const prevMuni = current && current.muni;
   current = { lat, lng, acc, muni: prevMuni, t: Date.now(), speed: demo ? 0 : estimateSpeed(lat, lng, gpsSpeed) };
   // 速さが分からないときは、少し待って位置が変わらなければ「止まっている」として描き直す
