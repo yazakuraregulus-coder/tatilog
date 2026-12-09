@@ -574,10 +574,14 @@ function hash32(str) {
 }
 // ある週のボーナス（exclude は前の週のボーナス）。観光地ごとに週と id から点数を出し、県ごとに点数の小さい順に選ぶ
 // （観光地を追加しても、その観光地が選ばれない限り、ほかのボーナスは変わらない）
-// 東京都の離島（伊豆諸島・小笠原諸島）。船や飛行機でしか行けないので、今週のボーナスと都道府県達成率のリワードには入れない（2026-12-03）。
+// 遠い離島。船や飛行機でしか行けないので、今週のボーナスと都道府県達成率のリワードには入れない。
+// 東京都の伊豆諸島・小笠原諸島（2026-12-03）、島根県の隠岐諸島（2026-12-09）。
 // チェックイン・コンプリート一覧・市町村の数には普通に入る
-const ISLAND_CITIES = ['大島町', '利島村', '新島村', '神津島村', '三宅村', '御蔵島村', '八丈町', '青ヶ島村', '小笠原村'];
-const isIsland = o => o.pref === '東京都' && ISLAND_CITIES.includes(o.city);
+const ISLAND_CITIES = {
+  '東京都': ['大島町', '利島村', '新島村', '神津島村', '三宅村', '御蔵島村', '八丈町', '青ヶ島村', '小笠原村'],
+  '島根県': ['隠岐の島町', '海士町', '西ノ島町', '知夫村'],
+};
+const isIsland = o => !!ISLAND_CITIES[o.pref] && ISLAND_CITIES[o.pref].includes(o.city);
 function bonusPick(week, exclude) {
   const byPref = {};
   SPOTS.forEach(s => { if (!isIsland(s)) (byPref[s.pref] = byPref[s.pref] || []).push(s); });
@@ -1489,7 +1493,7 @@ function muniByPref() {
 }
 
 // 都道府県ごとの達成状況 [訪問数, 総数]（総数が分からないときは null）
-// noIsland = true：東京都の離島を除いて数える（都道府県達成率のリワード用）
+// noIsland = true：遠い離島（ISLAND_CITIES）を除いて数える（都道府県達成率のリワード用）
 function prefStats(p, noIsland) {
   const mb = muniByPref(), ok = o => !noIsland || !isIsland(o);
   const muniVisited = Object.values(state.visited).filter(v => v.pref === p && ok(v)).length;
@@ -1749,7 +1753,7 @@ function rewardItems(cat) {
     const N = parts.reduce((a, x) => a + x[0], 0), T = parts.reduce((a, x) => a + x[1], 0);
     if (!T) continue;
     for (const t of PREF_TIERS) add({ id: `p:${p}:${t.p}`, cat: 'pref', group: p, title: `${p} ${t.p}%達成`,
-      sub: `総合の達成率 ${Math.floor(N / T * 1000) / 10}%${p === '東京都' ? '（離島を除く）' : ''}`, xp: Math.round(T * t.mul), n: N, total: Math.ceil(T * t.p / 100) });
+      sub: `総合の達成率 ${Math.floor(N / T * 1000) / 10}%${ISLAND_CITIES[p] ? '（離島を除く）' : ''}`, xp: Math.round(T * t.mul), n: N, total: Math.ceil(T * t.p / 100) });
   }
   if (!cat || cat === 'count') {
     const ids = Object.keys(state.spots), n = ids.length;
