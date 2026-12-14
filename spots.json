@@ -493,6 +493,8 @@
 {"id":"kachikachi-ropeway","type":"mountain","name":"天上山公園（富士山パノラマロープウェイ）","pref":"山梨県","city":"富士河口湖町","lat":35.50364,"lng":138.77707,"desc":"河口湖畔からロープウェイで上る展望台。富士山と河口湖を一度に見渡せる。太宰治の「カチカチ山」の舞台。"},
 {"id":"kubota-itchiku","type":"art","name":"久保田一竹美術館","pref":"山梨県","city":"富士河口湖町","lat":35.52736,"lng":138.75976,"desc":"染色家・久保田一竹の「辻が花」染めの着物を展示する美術館。"},
 {"id":"iyashi-no-sato","type":"town","name":"西湖いやしの里根場","pref":"山梨県","city":"富士河口湖町","lat":35.5045,"lng":138.66143,"desc":"かやぶき屋根の民家が並ぶ、西湖のほとりの集落。富士山を背にした景色が人気。"},
+{"id":"saiko","type":"lake","name":"西湖（北岸・いずみの湯付近）","pref":"山梨県","city":"富士河口湖町","lat":35.50339,"lng":138.68487,"desc":"富士五湖のひとつで、山に囲まれた静かな湖。北岸からは湖越しに富士山が見え、クニマスが見つかった湖としても知られる。","wh":{"type":"culture","name":"富士山―信仰の対象と芸術の源泉"}},
+{"id":"shojiko","type":"lake","name":"精進湖（湖畔の無料駐車場）","pref":"山梨県","city":"富士河口湖町","lat":35.49194,"lng":138.60394,"desc":"富士五湖でいちばん小さな湖。北岸からは、手前の大室山を富士山が抱くように見える「子抱き富士」が眺められる。","wh":{"type":"culture","name":"富士山―信仰の対象と芸術の源泉"}},
 {"id":"fugaku-fuketsu","type":"nature","name":"富岳風穴","pref":"山梨県","city":"富士河口湖町","lat":35.4775,"lng":138.6575,"desc":"青木ヶ原樹海の中にある溶岩洞窟。夏でも中はひんやりしている。"},
 {"id":"narusawa-hyoketsu","type":"nature","name":"鳴沢氷穴","pref":"山梨県","city":"鳴沢村","lat":35.47479,"lng":138.66654,"desc":"一年中氷が見られる溶岩洞窟。国の天然記念物。"},
 {"id":"motosuko","type":"lake","name":"本栖湖（千円札の富士の撮影地）","pref":"山梨県","city":"身延町","lat":35.47273,"lng":138.57501,"desc":"千円札の裏に描かれた「逆さ富士」が見られる湖。透明度の高さでも知られる。","wh":{"type":"culture","name":"富士山―信仰の対象と芸術の源泉"}},
@@ -3959,6 +3961,7 @@
 {"id":"aki-muroto","name":"安芸・室戸めぐり","desc":"高知県東部の町並みと室戸岬をめぐる。","xp":1200,"spots":["noradokei","iwasaki-yataro","nakaoka-shintaro","monet-garden","kiragawa","muroto-misaki"]},
 {"id":"ashizuri-tatsukushi","name":"足摺・竜串めぐり","desc":"四国最南端の足摺岬と竜串の海辺の名所。","xp":1000,"spots":["ashizuri-misaki","hakusan-domon","tatsukushi","satoumi","john-manjiro"]},
 {"id":"shikoku-misaki","name":"四国の岬めぐり","desc":"四国の東西南北に突き出た4つの岬。","xp":1600,"spots":["kamodamisaki","muroto-misaki","ashizuri-misaki","sada-misaki"]},
-{"id":"sandai-shonyudo","name":"西日本の大鍾乳洞","desc":"日本三大鍾乳洞のうち、西日本の秋芳洞と龍河洞。","xp":800,"spots":["akiyoshido","ryugado"]}
+{"id":"sandai-shonyudo","name":"西日本の大鍾乳洞","desc":"日本三大鍾乳洞のうち、西日本の秋芳洞と龍河洞。","xp":800,"spots":["akiyoshido","ryugado"]},
+{"id":"fuji-goko","name":"富士五湖めぐり","desc":"富士山の北のふもとに並ぶ5つの湖。本栖湖・精進湖・西湖・河口湖・山中湖をすべて訪れよう。","xp":1000,"spots":["motosuko","shojiko","saiko","oishi-park","yamanakako"]}
 ]
 }
