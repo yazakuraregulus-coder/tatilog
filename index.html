@@ -1937,9 +1937,10 @@ const VIEWS = {
     };
     const row = (t, on) => item({ mark: on ? '👑' : '・', todo: !on,
       attrs: t.kind === 'rare' ? `data-spot="${esc(t.spot)}"` : '',
-      name: `<b>${esc(t.name)}</b>`, sub: cond(t), right: on ? `${esc(state.titles[t.id])}<br>獲得` : '未獲得' });
+      name: on ? `<b>${esc(t.name)}</b>` : '<b>？？？</b>', // まだの称号は名前を隠す（条件は見せる）
+      sub: cond(t), right: on ? `${esc(state.titles[t.id])}<br>獲得` : '未獲得' });
     return { title: '👑 称号', html:
-      `<p class="list-note">獲得した称号 ${got.length} / ${TITLES.length}。レアスポットに初めてチェックインすると、そのスポットの称号を獲得します（1つのスポットで1回だけ）。行をタップするとスポットの詳細を開きます。</p>` +
+      `<p class="list-note">獲得した称号 ${got.length} / ${TITLES.length}。レアスポットに初めてチェックインすると、そのスポットの称号を獲得します（1つのスポットで1回だけ）。まだの称号の名前は、獲得すると分かります。行をタップするとスポットの詳細を開きます。</p>` +
       `<div class="rw-h2">獲得した称号（${got.length}）</div>` + items(got.map(t => row(t, true))) +
       `<div class="rw-h2">まだの称号（${yet.length}）</div>` + items(yet.map(t => row(t, false))) };
   },
@@ -2378,7 +2379,7 @@ function openSpotDetail(id) {
     $('dShogo').className = 'detail-shogo' + (got ? ' got' : '');
     $('dShogo').innerHTML = tl.map(t => state.titles[t.id]
       ? `👑 称号「<b>${esc(t.name)}</b>」獲得済み<small>${esc(state.titles[t.id])} に獲得</small>`
-      : `👑 獲得できる称号「<b>${esc(t.name)}</b>」<small>初めてチェックインすると獲得</small>`).join('');
+      : `👑 獲得できる称号「<b>？？？</b>」<small>初めてチェックインすると獲得（称号の名前は獲得すると分かります）</small>`).join('');
   }
   $('dStatus').textContent = v ? '✅ 訪問済み' : '未訪問';
   $('dFirst').textContent = v ? v.first : '未訪問';
