@@ -491,7 +491,10 @@
 const XP_NEW = 100;      // 初めての市町村
 const XP_REVISIT = 10;   // 再訪（1日1回）
 const LOOKUP_MOVE_M = 150; // この距離以上動いたら市町村を調べ直す
-const MAX_ACC_M = 200;     // GPS精度がこれより悪いときはチェックインできない
+const MAX_ACC_M = 200;     // 市町村の自動チェックインに必要なGPS精度。これ以内の位置は「精度の良い位置」として2分間覚えておく
+const MAX_ACC_LOOSE_M = 500; // 観光地・駅・道の駅と、市町村のボタンでのチェックインに必要なGPS精度（2026-12-17 に 200m から緩めた）
+const GOOD_FIX_MS = 120000;  // 精度の良い位置を覚えておく時間（山などで精度が上下するため）
+const GOOD_FIX_MOVE_M = 300; // その位置からこれ以上離れたら使わない（今の精度が LOOSE より悪くて分からないときは使う）
 const RETRY_MS = 10000;    // 市町村の判定に失敗したときの再試行間隔（失敗が続くと倍々に延ばす）
 const RETRY_MAX_MS = 120000; // 再試行間隔の上限
 const STORE_KEY = 'tabilog-v1';
@@ -1066,7 +1069,7 @@ function stopWatch() { if (watchId !== null) { navigator.geolocation.clearWatch(
 function clearPosition() {
   current = null; lastLookup = null; firstFix = true;
   lookupSeq++; lookupPending = false; clearTimeout(retryTimer); failCount = 0; // 調べている途中のテスト地点の結果は捨てる
-  clearTimeout(stillTimer); fixes = [];
+  clearTimeout(stillTimer); fixes = []; goodFix = null;
   pendingPos = null;
   marker.remove(); accCircle.remove();
 }
@@ -1099,16 +1102,47 @@ function movingBlock() {
   return null;
 }
 
+// ===== チェックインに使う位置（GPS精度の条件。2026-12-17） =====
+// 直近 GOOD_FIX_MS 以内の、精度 MAX_ACC_M 以内の位置（テストモードでは使わない）
+let goodFix = null;
+// 観光地・駅・道の駅のチェックインに使う位置。今の精度が良ければ今の位置。
+// 悪ければ、2分以内の精度の良い位置（そこから大きく動いていなければ）を使う。どちらも無ければ今の位置
+function checkPos() {
+  if (!current) return null;
+  if (demo || !current.acc || current.acc <= MAX_ACC_M) return current;
+  if (goodFix && Date.now() - goodFix.t <= GOOD_FIX_MS &&
+      (current.acc > MAX_ACC_LOOSE_M || L.latLng(current.lat, current.lng).distanceTo([goodFix.lat, goodFix.lng]) <= GOOD_FIX_MOVE_M)) {
+    return goodFix;
+  }
+  return current;
+}
+// GPS精度が足りないときの理由（足りていれば null）
+function accBlock(p) {
+  if (demo || !p || !p.acc || p.acc <= MAX_ACC_LOOSE_M) return null;
+  return `GPS精度 約${Math.round(p.acc)}m（${MAX_ACC_LOOSE_M}m以内で可能）`;
+}
+// GPS精度の表示（精度が悪いときは、何ができるか・どうすればよいかも出す）
+function accText(acc) {
+  if (!acc) return 'テスト地点';
+  const a = Math.round(acc);
+  if (acc <= MAX_ACC_M) return `GPS精度 約${a}m`;
+  if (acc <= MAX_ACC_LOOSE_M) return `GPS精度 約${a}m（チェックインは可能。市町村はボタンで）`;
+  const p = checkPos();
+  if (p && p !== current) return `GPS精度 約${a}m（少し前の位置でチェックインできます）`;
+  return `GPS精度 約${a}m（チェックインは${MAX_ACC_LOOSE_M}m以内。少し待つか、空の見える場所へ）`;
+}
+
 function setPosition(lat, lng, acc, force, gpsSpeed) {
   const ll = L.latLng(lat, lng);
   drawPosition(ll, acc);
   const prevMuni = current && current.muni;
   current = { lat, lng, acc, muni: prevMuni, t: Date.now(), speed: demo ? 0 : estimateSpeed(lat, lng, gpsSpeed) };
+  if (!demo && acc && acc <= MAX_ACC_M) goodFix = { lat, lng, acc, t: current.t };
   // 速さが分からないときは、少し待って位置が変わらなければ「止まっている」として描き直す
   clearTimeout(stillTimer);
   if (current.speed === null) stillTimer = setTimeout(() => { autoMuniCheckin(); render(); }, STILL_AFTER_MS + 500);
   loadStations(); // 近くの駅を調べるため、駅データを読み込んでおく
-  $('sub').textContent = acc ? `GPS精度 約${Math.round(acc)}m` : 'テスト地点';
+  $('sub').textContent = accText(acc);
   if (force || !lastLookup || ll.distanceTo(lastLookup) > LOOKUP_MOVE_M) {
     lastLookup = ll;
     lookup(lat, lng);
@@ -1184,11 +1218,15 @@ const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD
 const keyOf = m => m.pref + '/' + m.city;
 
 // チェックインできない理由（できるなら null）
-function checkinBlock() {
+// 自動チェックイン（auto）は精度 MAX_ACC_M 以内だけ。精度が悪いと境界の近くで隣の市町村と判定されることがあるので、
+// MAX_ACC_LOOSE_M 以内なら、画面の市町村名を見てボタンで入れるようにする（2026-12-17）
+function checkinBlock(auto) {
   if (!current || !current.muni) return 'チェックイン';
   const m = current.muni, v = state.visited[keyOf(m)];
   if (m.source !== 'gsi') return '予備の判定中のためチェックイン不可';
-  if (!demo && current.acc > MAX_ACC_M) return `GPS精度が低いです（${MAX_ACC_M}m以内で可能）`;
+  if (auto && !demo && current.acc > MAX_ACC_M) return 'GPS精度が低いため自動では入りません';
+  const ab = accBlock(current);
+  if (ab) return ab;
   if (v && v.last === today()) return '今日はチェックイン済み';
   return movingBlock(); // 電車・車で通過しただけの市町村に入らないよう、速度の制限もかける（2026-11-30）
 }
@@ -1196,12 +1234,12 @@ function checkinBlock() {
 // 市町村は、その市町村にいると判定され、チェックインできる状態になったら自動でチェックインする（2026-11-30）。
 // 判定の途中（lookupPending）は、前の市町村の結果が残っているので待つ。ボタンは自動で入らなかったときの予備
 function autoMuniCheckin() {
-  if (lookupPending || checkinBlock()) return;
+  if (lookupPending || checkinBlock(true)) return;
   muniCheckin(true);
 }
 $('checkin').addEventListener('click', () => muniCheckin(false));
 function muniCheckin(auto) {
-  if (checkinBlock()) return;
+  if (checkinBlock(auto)) return;
   const m = current.muni, k = keyOf(m), v = state.visited[k];
   let gain, title;
   if (!v) {
@@ -1227,7 +1265,7 @@ function muniCheckin(auto) {
 // 現在地からいちばん近い観光地と距離（m）
 function nearestSpot() {
   if (!current) return null;
-  const here = L.latLng(current.lat, current.lng);
+  const here = (p => L.latLng(p.lat, p.lng))(checkPos()); // 精度が悪いときは少し前の精度の良い位置（2026-12-17）
   let best = null;
   SPOTS.forEach(s => {
     const d = here.distanceTo([s.lat, s.lng]);
@@ -1239,7 +1277,7 @@ function nearestSpot() {
 // 現在地からいちばん近い、まだ受け取っていない今週のボーナス観光地と距離（m）
 function nearestBonus() {
   if (!current) return null;
-  const here = L.latLng(current.lat, current.lng);
+  const here = (p => L.latLng(p.lat, p.lng))(checkPos()); // 精度が悪いときは少し前の精度の良い位置（2026-12-17）
   let best = null;
   SPOTS.forEach(s => {
     if (!bonusOpen(s)) return;
@@ -1252,7 +1290,8 @@ function nearestBonus() {
 // 観光地にチェックインできない理由（できるなら null）
 function spotBlock(n) {
   if (!n || n.dist > SPOT_RADIUS_M) return '範囲外';
-  if (!demo && current.acc > MAX_ACC_M) return `GPS精度が低いです（${MAX_ACC_M}m以内で可能）`;
+  const ab = accBlock(checkPos()); // 精度が悪いときは、2分以内の精度の良い位置で判定している（checkPos）
+  if (ab) return ab;
   const v = state.spots[n.spot.id];
   if (v && v.last === today()) return '今日はチェックイン済み';
   return movingBlock();
@@ -1353,7 +1392,7 @@ function renderSpots() {
 // 現在地からいちばん近い駅と距離（m）。ホームが離れている駅（p）は一番近いホームまでの距離
 function nearestStation() {
   if (!current || !STATIONS) return null;
-  const here = L.latLng(current.lat, current.lng);
+  const here = (p => L.latLng(p.lat, p.lng))(checkPos()); // 精度が悪いときは少し前の精度の良い位置（2026-12-17）
   let best = null;
   STATIONS.forEach(st => {
     if (st.spot) return; // 駅兼観光地は観光地としてチェックインする
@@ -1369,7 +1408,8 @@ function nearestStation() {
 // 駅にチェックインできない理由（できるなら null）
 function stationBlock(n) {
   if (!n || !n.inR) return '範囲外';
-  if (!demo && current.acc > MAX_ACC_M) return `GPS精度が低いです（${MAX_ACC_M}m以内で可能）`;
+  const ab = accBlock(checkPos()); // 精度が悪いときは、2分以内の精度の良い位置で判定している（checkPos）
+  if (ab) return ab;
   const v = state.stations[n.st.id];
   if (v && v.last === today()) return '今日はチェックイン済み';
   return movingBlock();
@@ -1418,7 +1458,7 @@ function renderStations() {
 // ===== 道の駅チェックイン（観光地を兼ねる道の駅は観光地としてチェックインするので、ここでは扱わない） =====
 function nearestMichi() {
   if (!current || !MICHI.length) return null;
-  const here = L.latLng(current.lat, current.lng);
+  const here = (p => L.latLng(p.lat, p.lng))(checkPos()); // 精度が悪いときは少し前の精度の良い位置（2026-12-17）
   let best = null;
   MICHI.forEach(m => {
     if (m.spot) return;
@@ -1430,7 +1470,8 @@ function nearestMichi() {
 // 道の駅にチェックインできない理由（できるなら null）。GPS精度・速度の条件は観光地・駅と同じ
 function michiBlock(n) {
   if (!n || n.dist > MICHI_RADIUS_M) return '範囲外';
-  if (!demo && current.acc > MAX_ACC_M) return `GPS精度が低いです（${MAX_ACC_M}m以内で可能）`;
+  const ab = accBlock(checkPos()); // 精度が悪いときは、2分以内の精度の良い位置で判定している（checkPos）
+  if (ab) return ab;
   const v = state.michi[n.m.id];
   if (v && v.last === today()) return '今日はチェックイン済み';
   return movingBlock();
@@ -2574,7 +2615,7 @@ function toggleDemo() {
   // テスト中は記録のコピーで遊び、終わったら本物の記録に戻す
   if (demo) { realState = state; state = JSON.parse(JSON.stringify(state)); }
   else { state = realState; realState = null; }
-  fixes = []; // テストの前後で速度の計算が混ざらないように
+  fixes = []; goodFix = null; // テストの前後で速度の計算・精度の良い位置が混ざらないように
   if (!demo) clearPosition(); // テスト地点にいる扱いのままにしない（GPSが取れるまで現在地は不明）
   listDirty = true;
   render();
