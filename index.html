@@ -305,6 +305,16 @@
   .detail-bonus.used { background:#f3f3f3; color:#777; border-color:#ddd; font-weight:400; }
   .detail-bonus[hidden] { display:none; }
   .toast-bonus { margin:4px 0; font-weight:700; color:#ffd08a; }
+  /* 称号（お知らせ・詳細カード・称号のページ） */
+  .toast-title { margin:6px 0 4px; padding:6px 8px; border-radius:8px; background:rgba(255,215,90,.18); color:#ffe08a; font-size:13px; }
+  .toast-title b { display:block; font-size:16px; color:#fff3c4; margin-top:2px; }
+  .detail-shogo { margin-top:10px; padding:6px 10px; border-radius:8px; font-size:13px; line-height:1.5;
+    background:#fffbea; color:#7a5600; border:1px solid #ecd58a; }
+  .detail-shogo b { font-weight:800; }
+  .detail-shogo.got { background:#fff3c4; border-color:#d4a017; }
+  .detail-shogo small { display:block; font-size:11px; color:#9a7b2a; }
+  .detail-shogo[hidden] { display:none; }
+  .item.title-no .i-name { color:#999; }
   .dm-b { display:inline-flex; align-items:flex-start; }
   .dm-b i { font-style:normal; font-size:10px; margin-left:-4px; }
   /* 注意：.spot-marker に position を指定しないこと。Leaflet のアイコンは position:absolute で置かれていて、
@@ -458,6 +468,7 @@
     </div>
     <div id="dWh" class="detail-wh" hidden></div>
     <div id="dBonus" class="detail-bonus" hidden></div>
+    <div id="dShogo" class="detail-shogo" hidden></div>
     <p id="dDesc" class="detail-desc"></p>
     <dl class="detail-rows">
       <dt>状態</dt><dd id="dStatus"></dd>
@@ -670,6 +681,34 @@ const SPOT_TYPE_OTHER = { icon: '📍', label: '観光地' };
 const stLabel = n => /駅$/.test(n) ? n : n + '駅';
 const spotType = s => (s && SPOT_TYPES[s.type]) || SPOT_TYPE_OTHER;
 
+// ===== 称号 =====
+// 獲得した称号は state.titles = { 称号id: 獲得した日 }。一度獲得したら消えない（1つの称号は1回だけ）
+// 条件は kind で分ける。いまは rare（そのレアスポットに初めてチェックインしたとき。spot に観光地の id）だけ
+// ゆくゆくはレベル到達・セット達成なども kind を足して titleDate に条件を書く。id は一度決めたら変えない
+const TITLES = [
+  { id: 'rare-akagi-jinja',  kind: 'rare', spot: 'akagi-jinja',  name: '啄木鳥橋を渡りし者' },
+  { id: 'rare-katsurahama',  kind: 'rare', spot: 'katsurahama',  name: '月の名所・桂浜の旅人' },
+  { id: 'rare-kochi-castle', kind: 'rare', spot: 'kochi-castle', name: '千代の内助を知る者' },
+];
+const titlesOfSpot = id => TITLES.filter(t => t.kind === 'rare' && t.spot === id);
+// 条件を満たした日（満たしていなければ null）。称号機能より前の訪問は、初訪問日に獲得したことにする
+function titleDate(t, s) {
+  if (t.kind === 'rare') { const v = s.spots && s.spots[t.spot]; return v ? v.first : null; }
+  return null;
+}
+// まだ獲得していない称号のうち条件を満たしたものを獲得にして、新しく獲得した称号を返す
+// d を渡すとその日付で記録する（チェックインのとき今日）。渡さなければ条件を満たした日
+function grantTitles(s, d) {
+  s.titles = s.titles || {};
+  return TITLES.filter(t => {
+    if (s.titles[t.id]) return false;
+    const at = titleDate(t, s);
+    if (!at) return false;
+    s.titles[t.id] = d || at;
+    return true;
+  });
+}
+
 // ===== 保存データ =====
 let state = load();
 function load() {
@@ -682,6 +721,8 @@ function load() {
   s.favs = s.favs || {};         // お気に入りの観光地・道の駅 { id: 登録した日 }
   s.rewards = s.rewards || {};   // 受け取ったリワード { リワードid: { d: 受け取った日, xp } }
   if (!Array.isArray(s.log)) s.log = legacyLog(s); // チェックインの履歴（無ければ今までの記録から作る）
+  s.titles = s.titles || {};     // 獲得した称号 { 称号id: 獲得した日 }
+  grantTitles(s);                // 称号機能より前に条件を満たしていた称号（次に保存したときに記録される）
   return s;
 }
 // 履歴が無かったころの記録から、最後に訪問した日だけの履歴を作る（時刻は分からない）
@@ -1317,14 +1358,16 @@ $('spotCheckin').addEventListener('click', () => {
   addLog('spot', s.id, s.name, s.pref, gain, rate, bonus);
   const before = levelOf(state.xp);
   state.xp += gain;
+  const newTitles = grantTitles(state, today()); // レアスポットの称号（初めてのチェックインで1回だけ）
   save();
   const after = levelOf(state.xp);
   toast(`${title}<br>${esc(s.name)}<div class="big">+${gain} XP</div>` +
         (bonus ? `<div class="toast-bonus">🎁 今週のボーナス +${XP_BONUS} XP</div>` : '') +
         `<div class="toast-medal">${medalBadge(rate, 'big')}<div><b>${medalName(rate)}</b>　RATE ${rate}` +
         (prevBest !== null && rate < prevBest ? '<br>🎉 ベスト更新！' : '') + '</div></div>' +
+        newTitles.map(t => `<div class="toast-title">👑 称号を獲得！<b>${esc(t.name)}</b></div>`).join('') +
         (after > before ? `<div>⬆ レベルアップ！ Lv${after}</div>` : '') +
-        (demo ? '<div style="font-size:12px;opacity:.8">テストモードのため保存されません</div>' : ''), 3500);
+        (demo ? '<div style="font-size:12px;opacity:.8">テストモードのため保存されません</div>' : ''), newTitles.length ? 5000 : 3500);
   render();
 });
 
@@ -1881,7 +1924,24 @@ const VIEWS = {
       statRow('lines', '', '🚉 鉄道路線', [
         { icon: '🏁', n: lineDone, total: STATIONS ? LINES.length : 0, unit: '路線', color: STAT_COLOR.station },
         { icon: '🚉', n: stN, total: STATIONS ? STATIONS.length : 0, unit: '駅', color: STAT_COLOR.station },
-      ], STATIONS ? '🏁＝全駅制覇した路線' : '駅データを読み込み中…') };
+      ], STATIONS ? '🏁＝全駅制覇した路線' : '駅データを読み込み中…') +
+      navRow('titles', '', '👑 称号', { n: TITLES.filter(t => state.titles[t.id]).length, total: TITLES.length, color: '#d4a017' }) };
+  },
+  // 称号：獲得した称号（新しい順）と、まだの称号（条件つき）
+  titles() {
+    const got = TITLES.filter(t => state.titles[t.id]).sort((a, b) => state.titles[a.id] < state.titles[b.id] ? 1 : -1);
+    const yet = TITLES.filter(t => !state.titles[t.id]);
+    const cond = t => {
+      if (t.kind === 'rare') { const s = spotById(t.spot); return `✨ レアスポット「${esc(s ? s.name : t.spot)}」にチェックイン`; }
+      return '';
+    };
+    const row = (t, on) => item({ mark: on ? '👑' : '・', todo: !on,
+      attrs: t.kind === 'rare' ? `data-spot="${esc(t.spot)}"` : '',
+      name: `<b>${esc(t.name)}</b>`, sub: cond(t), right: on ? `${esc(state.titles[t.id])}<br>獲得` : '未獲得' });
+    return { title: '👑 称号', html:
+      `<p class="list-note">獲得した称号 ${got.length} / ${TITLES.length}。レアスポットに初めてチェックインすると、そのスポットの称号を獲得します（1つのスポットで1回だけ）。行をタップするとスポットの詳細を開きます。</p>` +
+      `<div class="rw-h2">獲得した称号（${got.length}）</div>` + items(got.map(t => row(t, true))) +
+      `<div class="rw-h2">まだの称号（${yet.length}）</div>` + items(yet.map(t => row(t, false))) };
   },
   // リワード一覧：受け取れるリワード（いちばん上）と4つの分類
   rewards() {
@@ -2310,6 +2370,16 @@ function openSpotDetail(id) {
       : full ? `🎁 今週のボーナスは${BONUS_WEEK_MAX}回受け取ったので終わりです（${bp.text}）`
       : `🎁 今週のボーナス：+${XP_BONUS} XP・メダルが出やすい（${bp.text}・${bp.left}・今週あと${bonusLeft()}回）`;
   }
+  // 称号（レアスポットで獲得できるもの）
+  const tl = isM ? [] : titlesOfSpot(id);
+  $('dShogo').hidden = !tl.length;
+  if (tl.length) {
+    const got = tl.every(t => state.titles[t.id]);
+    $('dShogo').className = 'detail-shogo' + (got ? ' got' : '');
+    $('dShogo').innerHTML = tl.map(t => state.titles[t.id]
+      ? `👑 称号「<b>${esc(t.name)}</b>」獲得済み<small>${esc(state.titles[t.id])} に獲得</small>`
+      : `👑 獲得できる称号「<b>${esc(t.name)}</b>」<small>初めてチェックインすると獲得</small>`).join('');
+  }
   $('dStatus').textContent = v ? '✅ 訪問済み' : '未訪問';
   $('dFirst').textContent = v ? v.first : '未訪問';
   $('dLast').textContent = v ? v.last : '―';
@@ -2489,7 +2559,7 @@ function renderBackupInfo() {
 $('export').addEventListener('click', () => {
   const real = demo ? realState : state; // テストモード中でも本物の記録を保存する
   const data = { app: 'tabilog', version: 1, exported: today(), xp: real.xp, visited: real.visited, spots: real.spots,
-    stations: real.stations, michi: real.michi, favs: real.favs, log: real.log, rewards: real.rewards };
+    stations: real.stations, michi: real.michi, favs: real.favs, log: real.log, rewards: real.rewards, titles: real.titles };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2588,7 +2658,13 @@ function parseBackup(text) {
       if (r && typeof r.d === 'string' && Number.isInteger(r.xp) && r.xp >= 0) rewards[id] = { d: r.d, xp: r.xp };
     }
   }
-  const s = { xp: Math.floor(j.xp), visited, spots, stations, michi, favs, rewards };
+  // 獲得した称号（称号機能より前のファイルには無い。条件を満たしていれば下の grantTitles で補う）
+  const titles = {};
+  if (j.titles && typeof j.titles === 'object') {
+    for (const [id, d] of Object.entries(j.titles)) if (typeof d === 'string') titles[id] = d;
+  }
+  const s = { xp: Math.floor(j.xp), visited, spots, stations, michi, favs, rewards, titles };
+  grantTitles(s);
   s.log = Array.isArray(j.log)
     ? j.log.filter(e => e && ['muni', 'spot', 'station', 'michi'].includes(e.type) && typeof e.id === 'string' &&
         typeof e.name === 'string' && typeof e.at === 'string').slice(-LOG_MAX)
@@ -2632,7 +2708,7 @@ $('demoEnd').addEventListener('click', () => { if (demo) toggleDemo(); });
 map.on('click', e => { if (demo) setPosition(e.latlng.lat, e.latlng.lng, 0, true); });
 $('reset').addEventListener('click', () => {
   if (confirm('経験値と訪問記録をすべて消します。よろしいですか？')) {
-    state = { xp: 0, visited: {}, spots: {}, stations: {}, michi: {}, favs: {}, log: [], rewards: {} }; save(); render();
+    state = { xp: 0, visited: {}, spots: {}, stations: {}, michi: {}, favs: {}, log: [], rewards: {}, titles: {} }; save(); render();
   }
 });
 
