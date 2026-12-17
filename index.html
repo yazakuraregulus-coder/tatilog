@@ -308,6 +308,7 @@
   /* 称号（お知らせ・詳細カード・称号のページ） */
   .toast-title { margin:6px 0 4px; padding:6px 8px; border-radius:8px; background:rgba(255,215,90,.18); color:#ffe08a; font-size:13px; }
   .toast-title b { display:block; font-size:16px; color:#fff3c4; margin-top:2px; }
+  .toast-title small { display:block; font-size:11px; opacity:.85; margin-top:2px; }
   .detail-shogo { margin-top:10px; padding:6px 10px; border-radius:8px; font-size:13px; line-height:1.5;
     background:#fffbea; color:#7a5600; border:1px solid #ecd58a; }
   .detail-shogo b { font-weight:800; }
@@ -691,6 +692,9 @@ const TITLES = [
   { id: 'rare-kochi-castle', kind: 'rare', spot: 'kochi-castle', name: '千代の内助を知る者' },
 ];
 const titlesOfSpot = id => TITLES.filter(t => t.kind === 'rare' && t.spot === id);
+// 称号の名前を見せてよいか：本物の記録で獲得しているときだけ（テストモードで獲得しても名前は分からない）
+const titleKnown = t => !!((demo && realState ? realState.titles : state.titles) || {})[t.id];
+const titleLabel = t => titleKnown(t) ? esc(t.name) : '？？？';
 // 条件を満たした日（満たしていなければ null）。称号機能より前の訪問は、初訪問日に獲得したことにする
 function titleDate(t, s) {
   if (t.kind === 'rare') { const v = s.spots && s.spots[t.spot]; return v ? v.first : null; }
@@ -1365,7 +1369,8 @@ $('spotCheckin').addEventListener('click', () => {
         (bonus ? `<div class="toast-bonus">🎁 今週のボーナス +${XP_BONUS} XP</div>` : '') +
         `<div class="toast-medal">${medalBadge(rate, 'big')}<div><b>${medalName(rate)}</b>　RATE ${rate}` +
         (prevBest !== null && rate < prevBest ? '<br>🎉 ベスト更新！' : '') + '</div></div>' +
-        newTitles.map(t => `<div class="toast-title">👑 称号を獲得！<b>${esc(t.name)}</b></div>`).join('') +
+        newTitles.map(t => `<div class="toast-title">👑 称号を獲得！<b>${titleLabel(t)}</b>` +
+          (titleKnown(t) ? '' : '<small>テストモードでは称号の名前は表示されません</small>') + '</div>').join('') +
         (after > before ? `<div>⬆ レベルアップ！ Lv${after}</div>` : '') +
         (demo ? '<div style="font-size:12px;opacity:.8">テストモードのため保存されません</div>' : ''), newTitles.length ? 5000 : 3500);
   render();
@@ -1937,7 +1942,7 @@ const VIEWS = {
     };
     const row = (t, on) => item({ mark: on ? '👑' : '・', todo: !on,
       attrs: t.kind === 'rare' ? `data-spot="${esc(t.spot)}"` : '',
-      name: on ? `<b>${esc(t.name)}</b>` : '<b>？？？</b>', // まだの称号は名前を隠す（条件は見せる）
+      name: `<b>${titleLabel(t)}</b>`, // まだの称号は名前を隠す（条件は見せる。テストモードで獲得したものも隠す）
       sub: cond(t), right: on ? `${esc(state.titles[t.id])}<br>獲得` : '未獲得' });
     return { title: '👑 称号', html:
       `<p class="list-note">獲得した称号 ${got.length} / ${TITLES.length}。レアスポットに初めてチェックインすると、そのスポットの称号を獲得します（1つのスポットで1回だけ）。まだの称号の名前は、獲得すると分かります。行をタップするとスポットの詳細を開きます。</p>` +
@@ -2378,7 +2383,7 @@ function openSpotDetail(id) {
     const got = tl.every(t => state.titles[t.id]);
     $('dShogo').className = 'detail-shogo' + (got ? ' got' : '');
     $('dShogo').innerHTML = tl.map(t => state.titles[t.id]
-      ? `👑 称号「<b>${esc(t.name)}</b>」獲得済み<small>${esc(state.titles[t.id])} に獲得</small>`
+      ? `👑 称号「<b>${titleLabel(t)}</b>」獲得済み<small>${esc(state.titles[t.id])} に獲得${titleKnown(t) ? '' : '（テストモードでは称号の名前は表示されません）'}</small>`
       : `👑 獲得できる称号「<b>？？？</b>」<small>初めてチェックインすると獲得（称号の名前は獲得すると分かります）</small>`).join('');
   }
   $('dStatus').textContent = v ? '✅ 訪問済み' : '未訪問';
