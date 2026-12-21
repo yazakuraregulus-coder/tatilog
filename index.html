@@ -686,10 +686,134 @@ const spotType = s => (s && SPOT_TYPES[s.type]) || SPOT_TYPE_OTHER;
 // 獲得した称号は state.titles = { 称号id: 獲得した日 }。一度獲得したら消えない（1つの称号は1回だけ）
 // 条件は kind で分ける。いまは rare（そのレアスポットに初めてチェックインしたとき。spot に観光地の id）だけ
 // ゆくゆくはレベル到達・セット達成なども kind を足して titleDate に条件を書く。id は一度決めたら変えない
-const TITLES = [
-  { id: 'rare-akagi-jinja',  kind: 'rare', spot: 'akagi-jinja',  name: '啄木鳥橋を渡りし者' },
-  { id: 'rare-katsurahama',  kind: 'rare', spot: 'katsurahama',  name: '月の名所・桂浜の旅人' },
+const TITLES = [ // レアスポットは北の都道府県から順
+  { id: 'rare-sapporo-clock-tower', kind: 'rare', spot: 'sapporo-clock-tower', name: '札幌農学校の大志を抱く者' },
+  { id: 'rare-tsurugajo', kind: 'rare', spot: 'tsurugajo', name: '会津の義を貫きし者' },
+  { id: 'rare-ozenuma', kind: 'rare', spot: 'ozenuma', name: '燧ヶ岳に見守られし尾瀬沼の主' },
+  { id: 'rare-mishima-juku', kind: 'rare', spot: 'mishima-juku', name: '第一只見川橋梁の絶景を極めし者' },
+  { id: 'rare-kairakuen', kind: 'rare', spot: 'kairakuen', name: '烈公・徳川斉昭の偕楽を継ぐ者' },
+  { id: 'rare-fukuroda-falls', kind: 'rare', spot: 'fukuroda-falls', name: '凍れる袋田の大瀑布を制せし者' },
+  { id: 'rare-nikko-toshogu', kind: 'rare', spot: 'nikko-toshogu', name: '徳川家康公のご利益' },
+  { id: 'rare-hatomachi-toge', kind: 'rare', spot: 'hatomachi-toge', name: '尾瀬ヶ原への扉を開きし者' },
+  { id: 'rare-akagi-jinja', kind: 'rare', spot: 'akagi-jinja', name: '啄木鳥橋を渡りし者' },
+  { id: 'rare-sankenkyo', kind: 'rare', spot: 'sankenkyo', name: '上州・野州・武州を統べる者' },
+  { id: 'rare-kokudo-saikochiten', kind: 'rare', spot: 'kokudo-saikochiten', name: '標高2172mの覇者' },
+  { id: 'rare-mitsumine-jinja', kind: 'rare', spot: 'mitsumine-jinja', name: '三峯の御眷属・白狼に認められし者' },
+  { id: 'rare-naritasan', kind: 'rare', spot: 'naritasan', name: '不動明王の護摩の炎に守られし者' },
+  { id: 'rare-inubosaki', kind: 'rare', spot: 'inubosaki', name: '関東最東端・犬吠埼の初日の出を拝みし者' },
+  { id: 'rare-nojimazaki', kind: 'rare', spot: 'nojimazaki', name: '八角の白灯台・野島埼の守り人' },
+  { id: 'rare-umihotaru', kind: 'rare', spot: 'umihotaru', name: '東京湾の真ん中を制せし者' },
+  { id: 'rare-tokyo-skytree', kind: 'rare', spot: 'tokyo-skytree', name: '天望回廊・地上450mの住人' },
+  { id: 'rare-sensoji', kind: 'rare', spot: 'sensoji', name: '浅草観音様のご加護' },
+  { id: 'rare-takao-yakuoin', kind: 'rare', spot: 'takao-yakuoin', name: '薬王院の大天狗に認められし者' },
+  { id: 'rare-oshima-urasabaku', kind: 'rare', spot: 'oshima-urasabaku', name: '三原山の黒き砂漠を越えし者' },
+  { id: 'rare-aogashima-oyama', kind: 'rare', spot: 'aogashima-oyama', name: '二重カルデラの秘島を見下ろす者' },
+  { id: 'rare-ogasawara-minamijima', kind: 'rare', spot: 'ogasawara-minamijima', name: 'ボニンブルーの楽園に選ばれし者' },
+  { id: 'rare-edo-castle', kind: 'rare', spot: 'edo-castle', name: '徳川将軍家の本丸に招かれし者' },
+  { id: 'rare-tokyo-station', kind: 'rare', spot: 'tokyo-station', name: '大正の赤レンガ駅舎に迎えられし者' },
+  { id: 'rare-sarushima', kind: 'rare', spot: 'sarushima', name: '東京湾に眠る無人島要塞の主' },
+  { id: 'rare-tsurugaoka', kind: 'rare', spot: 'tsurugaoka', name: '鎌倉殿・源頼朝公の加護' },
+  { id: 'rare-enoshima', kind: 'rare', spot: 'enoshima', name: '江の島の天女と五頭龍に結ばれし者' },
+  { id: 'rare-owakudani', kind: 'rare', spot: 'owakudani', name: '箱根大涌谷の噴煙を制せし者' },
+  { id: 'rare-yahiko-jinja', kind: 'rare', spot: 'yahiko-jinja', name: '越後一宮・おやひこさまの加護' },
+  { id: 'rare-okutadami-dam', kind: 'rare', spot: 'okutadami-dam', name: '秘境に眠る巨壁の主' },
+  { id: 'rare-sado-kinzan', kind: 'rare', spot: 'sado-kinzan', name: '佐渡の黄金を掘り当てし者' },
+  { id: 'rare-onogame', kind: 'rare', spot: 'onogame', name: '佐渡の大一枚岩・大野亀の主' },
+  { id: 'rare-murodo', kind: 'rare', spot: 'murodo', name: '立山の雪の回廊を征せし者' },
+  { id: 'rare-kurobe-dam', kind: 'rare', spot: 'kurobe-dam', name: '日本一のアーチ・黒部の巨壁の主' },
+  { id: 'rare-shomyo-falls', kind: 'rare', spot: 'shomyo-falls', name: '称名とハンノキ、双竜の滝を見し者' },
+  { id: 'rare-ainokura', kind: 'rare', spot: 'ainokura', name: '五箇山の合掌の里に迎えられし者' },
+  { id: 'rare-kenrokuen', kind: 'rare', spot: 'kenrokuen', name: '加賀百万石・前田家の庭に招かれし者' },
+  { id: 'rare-shirayama-hime', kind: 'rare', spot: 'shirayama-hime', name: '全国白山神社の総本宮・白山比咩大神の加護' },
+  { id: 'rare-chirihama', kind: 'rare', spot: 'chirihama', name: '日本唯一の砂浜ドライブウェイを制せし者' },
+  { id: 'rare-rokkozaki', kind: 'rare', spot: 'rokkozaki', name: '能登の朝日と夕日を一日で拝みし者' },
+  { id: 'rare-tojinbo', kind: 'rare', spot: 'tojinbo', name: '東尋坊の荒波を鎮めし者' },
+  { id: 'rare-ono-castle', kind: 'rare', spot: 'ono-castle', name: '雲海に浮かぶ越前大野城の主' },
+  { id: 'rare-mikata-goko', kind: 'rare', spot: 'mikata-goko', name: '若狭の五色の湖を統べる者' },
+  { id: 'rare-kitaguchi-hongu-sengen', kind: 'rare', spot: 'kitaguchi-hongu-sengen', name: '富士山吉田口・浅間大神の加護' },
+  { id: 'rare-fuji-5th-station', kind: 'rare', spot: 'fuji-5th-station', name: '霊峰富士の御山に挑みし者' },
+  { id: 'rare-zenkoji', kind: 'rare', spot: 'zenkoji', name: 'お戒壇めぐりで極楽の錠前に触れし者' },
+  { id: 'rare-togakushi-okusha', kind: 'rare', spot: 'togakushi-okusha', name: '天岩戸を投げ飛ばせし天手力雄命の加護' },
+  { id: 'rare-kumano-kotai', kind: 'rare', spot: 'kumano-kotai', name: '上州と信州、二国の神に守られし者' },
+  { id: 'rare-jr-highest-point', kind: 'rare', spot: 'jr-highest-point', name: '八ヶ岳を望む天空の鉄路の主' },
+  { id: 'rare-kamikochi-kappabashi', kind: 'rare', spot: 'kamikochi-kappabashi', name: '梓川と穂高連峰に選ばれし者' },
+  { id: 'rare-takayama-sanmachi', kind: 'rare', spot: 'takayama-sanmachi', name: '飛騨の匠の技を継ぐ者' },
+  { id: 'rare-shinhotaka-ropeway', kind: 'rare', spot: 'shinhotaka-ropeway', name: '西穂高口で北アルプスと対峙せし者' },
+  { id: 'rare-monet-pond', kind: 'rare', spot: 'monet-pond', name: '名もなき池に名画を見し者' },
+  { id: 'rare-gifu-castle', kind: 'rare', spot: 'gifu-castle', name: '天下布武を掲げし信長公の加護' },
+  { id: 'rare-shiraito-falls-fuji', kind: 'rare', spot: 'shiraito-falls-fuji', name: '富士の湧水が紡ぐ白糸の主' },
+  { id: 'rare-miho-matsubara', kind: 'rare', spot: 'miho-matsubara', name: '天女の羽衣を授かりし者' },
+  { id: 'rare-irozaki', kind: 'rare', spot: 'irozaki', name: '断崖の石室神社に守られし者' },
+  { id: 'rare-okuoi-kojo-station', kind: 'rare', spot: 'okuoi-kojo-station', name: '奥大井の湖に浮かぶ駅の主' },
+  { id: 'rare-nagoya-castle', kind: 'rare', spot: 'nagoya-castle', name: '金鯱に選ばれし尾張の城主' },
+  { id: 'rare-atsuta-jingu', kind: 'rare', spot: 'atsuta-jingu', name: '草薙神剣に守られし者' },
+  { id: 'rare-koijigahama', kind: 'rare', spot: 'koijigahama', name: '恋路ヶ浜の伝説に結ばれし者' },
+  { id: 'rare-horaiji', kind: 'rare', spot: 'horaiji', name: '鳳来山の鳳凰に導かれし者' },
+  { id: 'rare-ise-naiku', kind: 'rare', spot: 'ise-naiku', name: '天照大御神の御光を受けし者' },
+  { id: 'rare-meoto-iwa', kind: 'rare', spot: 'meoto-iwa', name: '夫婦岩の間に昇る朝日を拝みし者' },
+  { id: 'rare-kamishima', kind: 'rare', spot: 'kamishima', name: '伊勢湾の神の島・神島の主' },
+  { id: 'rare-magose-toge', kind: 'rare', spot: 'magose-toge', name: '苔むす馬越峠を越えし古道の旅人' },
+  { id: 'rare-enryakuji-konponchudo', kind: 'rare', spot: 'enryakuji-konponchudo', name: '伝教大師最澄の灯を継ぐ者' },
+  { id: 'rare-chikubushima', kind: 'rare', spot: 'chikubushima', name: '竹生島の弁才天に招かれし者' },
+  { id: 'rare-metasequoia', kind: 'rare', spot: 'metasequoia', name: 'マキノの500本並木に四季を見し者' },
+  { id: 'rare-shirahige-jinja', kind: 'rare', spot: 'shirahige-jinja', name: '近江最古の社・白鬚明神の加護' },
+  { id: 'rare-kiyomizudera', kind: 'rare', spot: 'kiyomizudera', name: '音羽の三筋の清水を授かりし者' },
+  { id: 'rare-fushimi-inari', kind: 'rare', spot: 'fushimi-inari', name: '稲荷山の白狐に導かれし者' },
+  { id: 'rare-amanohashidate', kind: 'rare', spot: 'amanohashidate', name: '天に架かる橋を渡りし者' },
+  { id: 'rare-ginkakuji', kind: 'rare', spot: 'ginkakuji', name: '東山殿・足利義政の侘びを知る者' },
+  { id: 'rare-byodoin', kind: 'rare', spot: 'byodoin', name: '鳳凰堂の極楽浄土に招かれし者' },
+  { id: 'rare-ine-funaya', kind: 'rare', spot: 'ine-funaya', name: '伊根浦230の舟屋を統べる者' },
+  { id: 'rare-osaka-castle', kind: 'rare', spot: 'osaka-castle', name: '太閤秀吉公の天下を継ぐ者' },
+  { id: 'rare-sumiyoshi-taisha', kind: 'rare', spot: 'sumiyoshi-taisha', name: 'すみよっさん・住吉大神の加護' },
+  { id: 'rare-taiyo-no-to', kind: 'rare', spot: 'taiyo-no-to', name: '太陽の塔の内に生命の樹を見し者' },
+  { id: 'rare-nintoku-kofun', kind: 'rare', spot: 'nintoku-kofun', name: '全長486mの大王墓・仁徳天皇陵の守人' },
+  { id: 'rare-himeji-castle', kind: 'rare', spot: 'himeji-castle', name: '国宝・白鷺城の城主' },
+  { id: 'rare-koshien', kind: 'rare', spot: 'koshien', name: '甲子園の土を持ち帰りし者' },
+  { id: 'rare-takeda-castle', kind: 'rare', spot: 'takeda-castle', name: '但馬の天空の城の主' },
+  { id: 'rare-kinosaki-onsen', kind: 'rare', spot: 'kinosaki-onsen', name: '城崎七湯を極めし者' },
+  { id: 'rare-izanagi-jingu', kind: 'rare', spot: 'izanagi-jingu', name: '伊弉諾尊の国生みを継ぐ者' },
+  { id: 'rare-kasuga-taisha', kind: 'rare', spot: 'kasuga-taisha', name: '春日大明神の神鹿に選ばれし者' },
+  { id: 'rare-horyuji', kind: 'rare', spot: 'horyuji', name: '聖徳太子の和の心を継ぐ者' },
+  { id: 'rare-kinpusenji', kind: 'rare', spot: 'kinpusenji', name: '金剛蔵王権現の憤怒に守られし者' },
+  { id: 'rare-tanize-bridge', kind: 'rare', spot: 'tanize-bridge', name: '十津川の天空の吊り橋を制せし者' },
+  { id: 'rare-tomogashima', kind: 'rare', spot: 'tomogashima', name: '紀淡海峡の要塞島の主' },
+  { id: 'rare-okunoin', kind: 'rare', spot: 'okunoin', name: '入定せし弘法大師に見守られし者' },
+  { id: 'rare-kumano-hongu', kind: 'rare', spot: 'kumano-hongu', name: '八咫烏に導かれし者' },
+  { id: 'rare-shionomisaki', kind: 'rare', spot: 'shionomisaki', name: '本州最南端・潮岬の覇者' },
+  { id: 'rare-tottori-sakyu', kind: 'rare', spot: 'tottori-sakyu', name: '鳥取砂丘の風紋を刻む者' },
+  { id: 'rare-sanbutsuji', kind: 'rare', spot: 'sanbutsuji', name: '役行者が投げ入れし堂を拝みし者' },
+  { id: 'rare-mizuki-road', kind: 'rare', spot: 'mizuki-road', name: '境港の妖怪百七十体を従えし者' },
+  { id: 'rare-izumo-taisha', kind: 'rare', spot: 'izumo-taisha', name: '大国主大神の縁結びを授かりし者' },
+  { id: 'rare-ryugenji-mabu', kind: 'rare', spot: 'ryugenji-mabu', name: '石見銀山の銀を掘り当てし者' },
+  { id: 'rare-kuniga-kaigan', kind: 'rare', spot: 'kuniga-kaigan', name: '摩天崖と通天橋を制せし者' },
+  { id: 'rare-okayama-korakuen', kind: 'rare', spot: 'okayama-korakuen', name: '備前池田家の庭に招かれし者' },
+  { id: 'rare-kibitsu-jinja', kind: 'rare', spot: 'kibitsu-jinja', name: '桃太郎のモデル・吉備津彦命の加護' },
+  { id: 'rare-kurashiki-bikan', kind: 'rare', spot: 'kurashiki-bikan', name: '大原美術館の名画に見初められし者' },
+  { id: 'rare-bitchu-matsuyama-castle', kind: 'rare', spot: 'bitchu-matsuyama-castle', name: '現存天守唯一の山城・備中松山の主' },
+  { id: 'rare-shizutani-gakko', kind: 'rare', spot: 'shizutani-gakko', name: '池田光政公の学び舎の首席' },
+  { id: 'rare-itsukushima-jinja', kind: 'rare', spot: 'itsukushima-jinja', name: '宮島・厳島大明神の加護' },
+  { id: 'rare-genbaku-dome', kind: 'rare', spot: 'genbaku-dome', name: 'ヒロシマの平和を未来へ継ぐ者' },
+  { id: 'rare-misen', kind: 'rare', spot: 'misen', name: '弥山の消えずの火に守られし者' },
+  { id: 'rare-tomonoura', kind: 'rare', spot: 'tomonoura', name: 'いろは丸と龍馬の航跡を追う者' },
+  { id: 'rare-kintaikyo', kind: 'rare', spot: 'kintaikyo', name: '錦川に架かる五つの虹を渡りし者' },
+  { id: 'rare-akiyoshido', kind: 'rare', spot: 'akiyoshido', name: '黄金柱に導かれし地底の探検家' },
+  { id: 'rare-motonosumi', kind: 'rare', spot: 'motonosumi', name: '元乃隅の高き賽銭箱に投げ入れし者' },
+  { id: 'rare-tsunoshima', kind: 'rare', spot: 'tsunoshima', name: 'コバルトブルーの島・角島の灯台守' },
+  { id: 'rare-uzu-no-michi', kind: 'rare', spot: 'uzu-no-michi', name: '鳴門の大渦を足下に従えし者' },
+  { id: 'rare-otsuka-museum', kind: 'rare', spot: 'otsuka-museum', name: '大塚のシスティーナ礼拝堂に立ちし者' },
+  { id: 'rare-iya-kazurabashi', kind: 'rare', spot: 'iya-kazurabashi', name: '平家落人の隠れ里に迎えられし者' },
+  { id: 'rare-kotohiragu', kind: 'rare', spot: 'kotohiragu', name: 'こんぴら狗に代わりて参りし者' },
+  { id: 'rare-ritsurin-garden', kind: 'rare', spot: 'ritsurin-garden', name: '一歩一景・栗林公園を極めし者' },
+  { id: 'rare-chichibugahama', kind: 'rare', spot: 'chichibugahama', name: '日本のウユニに空を映せし者' },
+  { id: 'rare-dogo-onsen', kind: 'rare', spot: 'dogo-onsen', name: '日本最古の湯・道後の主' },
+  { id: 'rare-matsuyama-castle', kind: 'rare', spot: 'matsuyama-castle', name: '伊予の勝山に聳える天守の主' },
+  { id: 'rare-oyamazumi-jinja', kind: 'rare', spot: 'oyamazumi-jinja', name: '日本総鎮守・大山積大神の加護' },
+  { id: 'rare-shimonada-station', kind: 'rare', spot: 'shimonada-station', name: '伊予灘の夕日を独り占めせし者' },
+  { id: 'rare-katsurahama', kind: 'rare', spot: 'katsurahama', name: '月の名所・桂浜の旅人' },
   { id: 'rare-kochi-castle', kind: 'rare', spot: 'kochi-castle', name: '千代の内助を知る者' },
+  { id: 'rare-sada-chinkabashi', kind: 'rare', spot: 'sada-chinkabashi', name: '最後の清流・四万十川に選ばれし者' },
+  { id: 'rare-ashizuri-misaki', kind: 'rare', spot: 'ashizuri-misaki', name: '足摺の果てで弘法大師に迎えられし遍路' },
+  { id: 'rare-shurijo', kind: 'rare', spot: 'shurijo', name: '琉球王国・首里城の再興を見届けし者' },
 ];
 const titlesOfSpot = id => TITLES.filter(t => t.kind === 'rare' && t.spot === id);
 // 称号の名前を見せてよいか：本物の記録で獲得しているときだけ（テストモードで獲得しても名前は分からない）
@@ -1302,7 +1426,7 @@ function muniCheckin(auto) {
   toast(`${title}<br>${esc(m.city)}<div class="big">+${gain} XP</div>` +
         (auto ? '<div style="font-size:12px;opacity:.8">🏙️ 市町村に自動チェックイン</div>' : '') +
         (after > before ? `<div>⬆ レベルアップ！ Lv${after}</div>` : '') +
-        (demo ? '<div style="font-size:12px;opacity:.8">テストモードのため保存されません</div>' : ''));
+        (demo ? '<div style="font-size:12px;opacity:.8">テストモードのため保存されません</div>' : ''), 0, auto); // 自動のときは前のお知らせが終わるまで待つ
   render();
 }
 
@@ -1934,7 +2058,7 @@ const VIEWS = {
   },
   // 称号：獲得した称号（新しい順）と、まだの称号（条件つき）
   titles() {
-    const got = TITLES.filter(t => state.titles[t.id]).sort((a, b) => state.titles[a.id] < state.titles[b.id] ? 1 : -1);
+    const got = TITLES.filter(t => state.titles[t.id]).sort((a, b) => state.titles[b.id].localeCompare(state.titles[a.id])); // 同じ日のものは TITLES の順
     const yet = TITLES.filter(t => !state.titles[t.id]);
     const cond = t => {
       if (t.kind === 'rare') { const s = spotById(t.spot); return `✨ レアスポット「${esc(s ? s.name : t.spot)}」にチェックイン`; }
@@ -2681,10 +2805,16 @@ function parseBackup(text) {
   return s;
 }
 
-let toastTimer;
-function toast(html, ms) {
-  const t = $('toast'); t.innerHTML = html; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2200);
+let toastTimer, toastQueue = [];
+// wait を付けると、いま出ているお知らせが終わってから出す（市町村の自動チェックインが、称号・メダルのお知らせを上書きしないように）
+function toast(html, ms, wait) {
+  const t = $('toast');
+  if (wait && t.classList.contains('show')) { toastQueue.push([html, ms]); return; }
+  t.innerHTML = html; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => {
+    t.classList.remove('show');
+    if (toastQueue.length) setTimeout(() => { const n = toastQueue.shift(); if (n) toast(n[0], n[1], true); }, 300);
+  }, ms || 2200);
 }
 
 // ===== ボタン類 =====
@@ -2697,6 +2827,7 @@ function toggleDemo() {
   // テスト中は記録のコピーで遊び、終わったら本物の記録に戻す
   if (demo) { realState = state; state = JSON.parse(JSON.stringify(state)); }
   else { state = realState; realState = null; }
+  toastQueue = []; // 待っているお知らせを、テストの前後に持ち越さない
   fixes = []; goodFix = null; // テストの前後で速度の計算・精度の良い位置が混ざらないように
   if (!demo) clearPosition(); // テスト地点にいる扱いのままにしない（GPSが取れるまで現在地は不明）
   listDirty = true;
