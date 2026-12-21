@@ -141,6 +141,8 @@
   .rw-all { width:100%; margin-bottom:8px; padding:12px; border-radius:12px; background:#ff7043; color:#fff; font-size:15px; font-weight:800; }
   .rw-none { font-size:13px; color:var(--muted); text-align:center; padding:6px 0 12px; }
   .rw-head { font-size:12px; color:var(--muted); margin:2px 2px 8px; line-height:1.5; }
+  .rw-filter { display:flex; align-items:center; gap:8px; margin:2px 2px 8px; font-size:13px; font-weight:700; }
+  .rw-filter select { flex:1; min-width:0; font:inherit; font-size:16px; padding:9px 10px; border:2px solid #cfd6d3; border-radius:12px; background:#fff; color:inherit; }
   .rw-h2 { font-size:13px; font-weight:800; color:var(--main); margin:14px 2px 6px; }
   .rw-row { display:flex; align-items:center; gap:10px; background:#fff; border-radius:12px; padding:10px 12px; margin-bottom:6px;
     box-shadow:0 1px 3px rgba(0,0,0,.06); }
@@ -813,7 +815,7 @@ const TITLES = [ // レアスポットは北の都道府県から順
   { id: 'rare-kochi-castle', kind: 'rare', spot: 'kochi-castle', name: '千代の内助を知る者' },
   { id: 'rare-sada-chinkabashi', kind: 'rare', spot: 'sada-chinkabashi', name: '最後の清流・四万十川に選ばれし者' },
   { id: 'rare-ashizuri-misaki', kind: 'rare', spot: 'ashizuri-misaki', name: '足摺の果てで弘法大師に迎えられし遍路' },
-  { id: 'rare-shurijo', kind: 'rare', spot: 'shurijo', name: '琉球王国・首里城の再興を見届けし者' },
+  { id: 'rare-shurijo', kind: 'rare', spot: 'shurijo', name: '甦りし琉球の王城を仰ぎし者' },
 ];
 const titlesOfSpot = id => TITLES.filter(t => t.kind === 'rare' && t.spot === id);
 // 称号の名前を見せてよいか：本物の記録で獲得しているときだけ（テストモードで獲得しても名前は分からない）
@@ -2089,7 +2091,9 @@ const VIEWS = {
     }).join('');
     return { title: '🎖️ リワード一覧', html: top + `<div class="rw-h2">リワードの種類</div>` + rows };
   },
-  rewardCat(cat) {
+  // arg は分類の id。セットボーナスを県で絞り込むときは「set:山梨県」の形
+  rewardCat(arg) {
+    const [cat, pf] = String(arg || '').split(':');
     const c = REWARD_CATS.find(x => x.id === cat) || REWARD_CATS[0];
     const items = rewardItems(c.id);
     let head = '', body = '';
@@ -2106,7 +2110,15 @@ const VIEWS = {
         `<div class="rw-h2">種類ごと</div>` + rewardRows(items.filter(o => o.group !== 'total'));
     } else {
       head = 'セットの観光地を全部訪問すると達成（これまでの訪問も含む）。観光地の名前をタップすると詳細を開きます。';
-      body = items.length ? rewardRows(items) : '<div class="empty">まだありません</div>';
+      const cnt = {}; // 県ごとのセットの数（県をまたぐセットは、それぞれの県に数える）
+      items.forEach(o => setPrefs(o.set).forEach(p => { cnt[p] = (cnt[p] || 0) + 1; }));
+      const list = pf ? items.filter(o => setPrefs(o.set).includes(pf)) : items;
+      const opt = (val, label) => `<option value="${esc(val)}"${val === (pf || '') ? ' selected' : ''}>${esc(label)}</option>`;
+      const prefs = PREF_ORDER.filter(p => cnt[p] || p === pf);
+      body = `<label class="rw-filter">🗾 県で絞り込み<select id="setPref">${opt('', `すべて（${items.length}）`)}` +
+        `${prefs.map(p => opt(p, `${p}（${cnt[p] || 0}）`)).join('')}</select></label>` +
+        `<div class="rw-h2">${pf ? `${esc(pf)}の観光地が入っているセット` : 'すべてのセット'}　達成 ${list.filter(o => o.done || o.claimed).length} / ${list.length}</div>` +
+        (list.length ? rewardRows(list) : '<div class="empty">まだありません</div>');
     }
     return { title: c.label, html: `<div class="rw-head">${head}</div>${body}` };
   },
@@ -2454,6 +2466,13 @@ $('pageBody').addEventListener('click', e => {
     if (pageStack.length) history.go(-pageStack.length); // ページを閉じて地図でその駅を表示
     map.setView([s.lat, s.lng], Math.max(map.getZoom(), 15));
   } else if (el.dataset.filter) { pageStack[pageStack.length - 1].arg = el.dataset.filter; renderPage(true); }
+});
+
+// セットボーナスの県の絞り込み
+$('pageBody').addEventListener('change', e => {
+  if (e.target.id !== 'setPref') return;
+  pageStack[pageStack.length - 1].arg = e.target.value ? 'set:' + e.target.value : 'set';
+  renderPage(true);
 });
 
 // ===== ☰メニュー =====
